@@ -1,0 +1,29 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Private notes, design drafts and scratch scripts (kept local only)
+_notes/
+
+# Dependencies, build output and caches
+node_modules/
+private/node_modules/
+private/dist/
+.next/
+.next-*/
+*.tsbuildinfo
+next-env.d.ts
+frontend/public/private/
+
+# Local runtime data and binaries
+backend/data/
+*.exe
+*.exe~
+*~
+*.pdf
+
+# Statements stay private; only the synthetic samples are published
+*.csv
+!sample.csv
+!samples/demo-statement.csv
