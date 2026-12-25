@@ -1,0 +1,160 @@
+# Undiyal (உண்டியல்)
+
+**The 20-second pause between craving and UPI.** A local-first, voice-enabled money coach for India, built with Sarvam AI.
+
+Undiyal turns a bank statement — CSV, Excel or text PDF — into a clean ledger, a monthly review, and a concrete savings plan. Your files and ledger stay on your machine; Sarvam AI is called only when you ask for it, with explicit consent.
+
+Built for the **Sarvam Year-End Hackathon** (Save More Money track).
+
+## The flow
+
+**Start → Add → Review → Insights → Save More**
+
+| 1. Start | 2. Review |
+| --- | --- |
+| ![Start screen](docs/screenshots/01-start.png) | ![Review sheet](docs/screenshots/02-review.png) |
+| First run opens on a single welcome state. Import a statement, add an expense, or load the synthetic demo statement. | Imports land in a review sheet first: categories, skipped rows, possible duplicates, deposits/refunds and a balance check. Nothing is saved until you press Save. |
+
+| 3. Insights | 4. Save more |
+| --- | --- |
+| ![Insights screen](docs/screenshots/03-insights.png) | ![Insights detail and savings coach](docs/screenshots/04-insights-detail.png) |
+| After the first save, Undiyal jumps straight to Insights: net spend compared with the previous month, recurring payments, unusual charges and top categories. | Set a goal, test a 5–20% cut in repeated flexible spending, and ask the coach — in English or Tamil — how to save more. |
+
+More views: [Overview](docs/screenshots/05-overview.png) · [Tools & Settings](docs/screenshots/06-tools.png) · [Mobile overview](docs/screenshots/07-mobile-overview.png) · [Mobile insights](docs/screenshots/08-mobile-insights.png)
+
+```mermaid
+flowchart LR
+  A[Start<br/>empty state + sample] --> B[Add<br/>statement, text or voice]
+  B --> C[Review<br/>categories · duplicates · balance check]
+  C -->|first save| D[Insights<br/>spend · trends · anomalies]
+  D --> E[Save More<br/>goal · scenario cut · coach]
+  C -.->|nothing saved yet| C
+```
+
+See [docs/FLOW.md](docs/FLOW.md) for the complete user flow, data flow and privacy boundaries.
+
+## What it does
+
+- **Guided first run** — a welcome screen instead of an empty dashboard, with **Try sample statement** (a synthetic two-month statement in `samples/demo-statement.csv`) so anyone can see the whole flow in under a minute.
+- **Statement import, reviewed before saving** — CSV, Excel (`.xlsx`/`.xls`) and selectable-text PDF. The review sheet shows withdrawals, deposits/refunds, skipped rows, possible duplicates, untyped-amount warnings and a running-balance check. Password-protected PDFs are asked for a password locally and never store it.
+- **Manual, text or voice entry** — add one expense with the Quick Add sheet (`⌘K` on desktop), type “chai 20 rupees”, or speak it.
+- **Offline-first insights** — monthly review with previous-month comparison, top categories, repeat merchants, possible recurring payments, unusual payments and a category coverage score. These calculations run locally with no AI call.
+- **Savings coach** — one goal per account view, a 10% cut scenario built from repeated flexible spending, quick local answers, and optional Tamil/English explanation or voice answers via Sarvam.
+- **A real ledger** — search, category filters, “needs review” filter, edit/delete/restore, undo last import, multiple accounts with opening balances.
+- **Tools drawer** — Accounts, Budgets, Categories & Rules, Alerts, Trash, Security & Backup (passphrase lock and encrypted backup export/restore) and a link to a **private review session** that never touches the ledger.
+- **Desktop and mobile** — the same `Overview · Insights · Transactions · Tools` sections, with a thumb-friendly bottom bar on mobile.
+
+## Sarvam AI used
+
+Undiyal integrates **three** Sarvam AI models, all optional and all behind explicit user action:
+
+| Model | Where it is used | What leaves your machine |
+| --- | --- | --- |
+| `saaras:v4` (speech-to-text, codemix) | Voice expense entry, spoken category pick, Savings Coach “Speak” | Only the audio clip you record (capped at 25 seconds). |
+| `sarvam-105b` | Text entry parsing (“chai 20 rupees”), explaining insights, Savings Coach “Ask Sarvam”, optional category suggestions for unresolved rows | The text you type or ask; aggregate-only insight stats (no merchant names, amounts or dates); sanitized merchant hints for category suggestions. |
+| `bulbul:v3` (text-to-speech) | Savings Coach “Listen” | The answer text currently shown, including amounts, in English or Tamil. |
+
+Everything else — CSV/PDF/Excel parsing, duplicate checks, categorisation rules, balance checks, monthly insights and the savings scenario maths — runs locally. Without a `SARVAM_API_KEY`, the app still works offline; AI actions simply show a clear error.
+
+## Privacy model
+
+- **Local by default.** The Go API stores the ledger at `backend/data/ledger.json` (or `UNDIYAL_LEDGER`). No hosted database, analytics, telemetry or external fonts.
+- **Consent gates.** Every Sarvam call is triggered by a button you press; the UI states what will be sent. The insights explanation sends only aggregate percentages and trends, never raw transactions.
+- **Optional lock and backup.** Set a passphrase to lock Undiyal, and export/import an encrypted `undiyal-backup-v1` backup.
+- **Private session.** `private/` is a standalone statement viewer, bundled to `/private/index.html`, that never connects to the ledger or any API. Open it from the welcome screen or the Tools drawer.
+- **What not to commit.** `.env`, real statements and `backend/data/` are git-ignored. Only the synthetic CSV files (`sample.csv`, `samples/demo-statement.csv`) are published.
+
+> [!WARNING]
+> This is a single-user, loopback-only app. The main ledger is plaintext JSON on disk unless you enable the passphrase lock. Run the servers only on `127.0.0.1` and do not expose them to a network.
+
+## Getting started
+
+**Prerequisites:** Go 1.27.5, Node.js 22.13+ (tested on Node 26), npm.
+
+```powershell
+git clone https://github.com/dk132001/undiyal.git
+cd undiyal
+
+# 1. Optional: enable Sarvam AI calls (offline flow works without a key)
+Copy-Item .env.example .env
+#    then set SARVAM_API_KEY=... in .env
+
+# 2. Install dependencies
+cd frontend
+npm.cmd ci
+cd ..
+
+# 3. Build and start both servers (API :8081, web :3000)
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Open <http://127.0.0.1:3000>. The API listens on `127.0.0.1:8081` and Next.js proxies `/api/*` to it; `UNDIYAL_API_URL` is read at build time, which `start.ps1` sets for you. `start.ps1` also builds the private-session page into `frontend/public/private`.
+
+No `.env`? Use **Try sample statement** or add an expense manually — everything except cloud AI features works offline.
+
+### Manual development
+
+```powershell
+# Terminal 1 — backend
+cd backend
+$env:UNDIYAL_ADDR = "127.0.0.1:8081"
+go run .
+
+# Terminal 2 — frontend
+cd frontend
+$env:UNDIYAL_API_URL = "http://127.0.0.1:8081"
+npm.cmd run dev
+```
+
+## Tests
+
+```powershell
+# Backend
+cd backend
+go test ./...
+go vet ./...
+
+# Frontend parser tests
+cd frontend
+node --experimental-strip-types --test app/input.test.ts
+npx tsc --noEmit
+npm.cmd run build
+```
+
+CI runs the same checks on every push and pull request — see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## Project structure
+
+```text
+undiyal/
+├─ backend/                 Go API: import, ledger, insights, coach, security
+│  ├─ main.go               Routes, request guards, static JSON ledger persistence
+│  ├─ import.go             CSV parsing, debit/credit columns, balance checks
+│  ├─ spreadsheet.go        XLSX/XLS import and optional local Tesseract OCR
+│  ├─ sarvam.go             saaras:v4 speech-to-text and sarvam-105b text parsing
+│  ├─ statement_ai.go       Optional consent-gated category suggestions
+│  ├─ insights.go           Monthly review and aggregate-only AI explanation
+│  ├─ coach.go, patterns.go Savings goal, scenario maths, recurring/anomaly checks
+│  └─ security.go           Passphrase lock and encrypted backup
+├─ frontend/                Next.js 16 App Router UI
+│  ├─ app/page.tsx          Single-page app: welcome, review, Overview/Insights/Transactions
+│  ├─ app/components/       Bento overview, insights, savings coach, tools drawer
+│  ├─ app/input.ts          Local CSV/PDF extraction and WAV capture helpers
+│  ├─ app/kanakku/          Local merchant categorisation rules
+│  └─ public/               kanakku.wasm, merchants.txt, built private page (ignored)
+├─ private/                 Standalone no-save statement review page
+├─ samples/demo-statement.csv  Synthetic two-month statement for the demo button
+├─ sample.csv               Small synthetic sample for parser checks
+├─ start.ps1                One-command build and local start
+└─ docs/                    FLOW.md and screenshots
+```
+
+## Known limits
+
+- CSV/PDF parsing is rule-based and built around common Indian bank layouts; always review the preview, balance check and skipped rows. Scanned PDFs need local Tesseract OCR or CSV export.
+- A single Go process should own a ledger file at a time. There is no authentication or multi-user isolation; it is a local, single-user tool.
+- The UI ships English and Tamil. Import preview classification runs in the browser via the bundled local Kanakku WASM classifier.
+
+## License
+
+[MIT](LICENSE)
