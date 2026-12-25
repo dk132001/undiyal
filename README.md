@@ -31,7 +31,7 @@ flowchart LR
   C -.->|nothing saved yet| C
 ```
 
-See [docs/FLOW.md](docs/FLOW.md) for the complete user flow, data flow and privacy boundaries.
+See [docs/FLOW.md](docs/FLOW.md) for the complete user flow, data flow and privacy boundaries, and [docs/LOW_LEVEL_DESIGN.md](docs/LOW_LEVEL_DESIGN.md) for the low-level technical design (architecture, data model, parser, insights algorithms, Sarvam contracts, security and limits).
 
 ## What it does
 
@@ -146,7 +146,7 @@ undiyal/
 ├─ samples/demo-statement.csv  Synthetic two-month statement for the demo button
 ├─ sample.csv               Small synthetic sample for parser checks
 ├─ start.ps1                One-command build and local start
-└─ docs/                    FLOW.md and screenshots
+└─ docs/                    FLOW.md, LOW_LEVEL_DESIGN.md and screenshots
 ```
 
 ## Known limits
