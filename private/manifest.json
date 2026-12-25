@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Undiyal Private",
+  "version": "1.0.0",
+  "action": {
+    "default_title": "Open private session"
+  },
+  "background": {
+    "service_worker": "open.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; worker-src 'self'"
+  }
+}

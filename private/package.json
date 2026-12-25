@@ -1,0 +1,1 @@
+{"name":"undiyal-private","private":true,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"papaparse":"5.5.3","pdfjs-dist":"6.5.438"}}
