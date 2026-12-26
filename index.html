@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; font-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Undiyal · Private session</title><link rel="stylesheet" href="style.css"></head>
+<body><main><header><strong>உண்டியல் / Undiyal</strong><button id="clear">End session</button></header>
+<section><b>PRIVATE SESSION · ON THIS DEVICE</b>
+<h1>Where did your money go?</h1>
+<p>Review one statement in this tab. No cloud AI, uploads or saved history. Closing or reloading clears the session. Your original file stays on your device.</p>
+<label class="pick">Open CSV or PDF<input type="file" autocomplete="off" accept=".csv,.pdf" id="file"></label>
+<p id="status" role="status">Up to 5 MB · Text PDFs and bank CSVs</p></section>
+<article hidden><div id="stats"></div>
+<section><h2>Spending review</h2><p id="tip"></p><div id="categories"></div></section>
+<section><h2>Review merchants</h2><p>Check each group before changing it. Corrections apply only here.</p>
+<input type="search" id="query" autocomplete="off" spellcheck="false" placeholder="Search payments" aria-label="Search payments">
+<div id="list"></div></section></article>
+<footer>Private mode does not open, change or erase your saved Undiyal ledger.</footer>
+</main><script src="papa.js"></script><script type="module" src="app.js"></script></body></html>
