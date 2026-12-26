@@ -27,3 +27,18 @@ backend/data/
 *.csv
 !sample.csv
 !samples/demo-statement.csv
+
+# Never commit exports, customer files, or private credentials
+*.xlsx
+*.xls
+*.ofx
+*.qif
+*.pem
+*.pfx
+*.key
+*.sqlite*
+ledger*.json
+*backup*.json
+*.wav
+*.webm
+*.log

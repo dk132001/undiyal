@@ -1,5 +1,11 @@
 # Undiyal (உண்டியல்)
 
+**[Try the live app without an account, API key or bank statement](https://dk132001.github.io/undiyal/?try=1)** · [Watch the Tamil demo](https://dk132001.github.io/undiyal/walkthrough.html)
+
+Open the 21 fictional payments, replay the recorded Tamil example or pick a category, then press Save and open Insights. The total is ₹2,415. You can change categories and explore the budget. The replay uses a previously transcribed phrase. Live Sarvam requests require your own temporary key.
+
+[Start blank](https://dk132001.github.io/undiyal/) for your own session. The Pages build runs Go in a browser worker. Reloading discards changes. Downloads you choose to save remain on disk. The local development version below uses a separate disk ledger.
+
 **The 20-second pause between craving and UPI.** A local-first, voice-enabled money coach for India, built with Sarvam AI.
 
 Undiyal turns a bank statement — CSV, Excel or text PDF — into a clean ledger, a monthly review, and a concrete savings plan. Tap **Talk to Undiyal**, ask a question in English or any of 10 Indian languages, and it hears you, works out the answer from your local ledger, and speaks it back with the exact rupee figures on screen. Your files and ledger stay on your machine; Sarvam AI is called only when you ask for it, with explicit consent.
