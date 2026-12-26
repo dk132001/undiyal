@@ -543,6 +543,7 @@ func main() {
 	mux.HandleFunc("POST /api/goals", endpoint(savingsGoal))
 	mux.HandleFunc("POST /api/coach", endpoint(coach))
 	mux.HandleFunc("POST /api/coach/speak", endpoint(coach))
+	mux.HandleFunc("POST /api/coach/translate", endpoint(coach))
 	mux.HandleFunc("GET /api/expenses", endpoint(save))
 	mux.HandleFunc("POST /api/expenses", endpoint(save))
 	mux.HandleFunc("POST /api/merchant-category", endpoint(setMerchantCategory))

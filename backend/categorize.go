@@ -88,7 +88,7 @@ func extractPayeeMemo(raw string) (string, string) {
 				continue
 			}
 			low := strings.ToLower(p)
-			if low == "upi" || low == "dr" || low == "cr" || low == "pos" || low == "imps" || low == "neft" {
+			if low == "upi" || low == "dr" || low == "cr" || low == "pos" || low == "imps" || low == "neft" || low == "ach" || low == "emi" {
 				continue
 			}
 			if upiHandleRe.MatchString(p) {

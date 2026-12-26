@@ -15,9 +15,11 @@ flowchart TD
   R -->|Save| F[First save?]
   F -->|Yes| I[Insights]
   F -->|No| T[Stay in current section]
-  I --> G[Savings goal & scenario planner]
-  I --> C[Ask Undiyal coach]
-  G --> O[Overview · Insights · Transactions · Tools]
+  I --> V[Talk to Undiyal<br/>one-tap voice hero]
+  I --> G[Savings goal & opportunities]
+  I --> C[Spending Insights & Trends]
+  V --> O[Overview · Insights · Transactions · Tools]
+  G --> O
   C --> O
 ```
 
@@ -27,7 +29,7 @@ When there are no saved transactions, Undiyal shows a single welcome state inste
 
 - **Import statement** — opens Quick Add on the Import tab.
 - **Add an expense** — opens Quick Add on the Manual tab.
-- **Try sample statement** — loads `samples/demo-statement.csv` (a synthetic two-month statement for “ACME Technologies”) straight into Review.
+- **Try sample statement** — loads `samples/demo-statement.csv` (a synthetic four-month, Sep–Dec 2026 statement for “ACME Technologies”, 149 rows, opening ₹20,000 to closing ₹70,613 with a verified balance check) straight into Review. December includes a recurring HDFC Bank Loan EMI of ₹8,500 and one unusual Amazon India payment of ₹2,499 so every insight is populated.
 - **Open private session** — opens the standalone statement reviewer, which never connects to the ledger or any API.
 
 The welcome screen explains the four beats — **Add, Review, Insights, Save more** — so a first-time visitor knows what is about to happen.
@@ -61,20 +63,21 @@ After the first successful save, the app switches to **Insights** so the new dat
 
 ### Step 4 — Insights
 
-The insights view is the “reveal” step. All headline numbers are computed locally:
+The insights view is the “reveal” step. An always-visible **Talk to Undiyal** hero sits at the top (and a floating **Talk** button on mobile opens it from any section). All headline numbers are computed locally:
 
-- **Monthly review** card: net spending (refunds subtracted, transfers excluded), comparison with the previous month, possible recurring payments (similar amount/date across 3+ consecutive months), unusual payments (at least 3× the prior median and ₹500 higher), plus custom category types.
+- **Talk to Undiyal** — one tap on the mic runs the full loop: record (up to 25 s) → `saaras:v4` transcript → `sarvam-105b` intent routing → local answer from your ledger → `bulbul:v3` speech. Answers work in **English and 10 Indian languages** (Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Odia). The card shows **Listening → Thinking → Speaking**, your transcript, the answer with exact rupee figures, and **Replay**. Suggested prompts (*Where did most of my money go?*, *Where can I save?*, *Any unusual payments?*, *வீண் செலவு எங்கே?*) and the typed Ask form run the same local answer; typed answers get a **Listen** button. A voice question's script selects the answer language (Tamil, Hindi, Bengali, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia; Devanagari stays Marathi if Marathi is already selected) and syncs the Answer language selector; Latin-script questions and typed/prompt asks use the selected language. English and Tamil answers are composed locally; the other 9 languages translate the computed English answer with `sarvam-105b`, and the server refuses a translation that changes or drops any rupee figure, showing the English answer with an inline note instead. If autoplay is blocked the audio player appears; if speech fails the answer stays on screen with an error.
+- **Monthly review** card: net spending (refunds subtracted, transfers excluded), comparison with the previous month, possible recurring payments (similar amount/date across 3+ consecutive months), unusual payments (at least 3× the prior median and ₹500 higher), plus custom category types. On the demo December: net ₹42,010.00 (+₹16,633.00 / 65.5% vs November ₹25,377.00), recurring ₹8,500.00, unusual ₹2,499.00.
+- **Savings goal & opportunities** — see Step 5.
 - **Spending Insights** card: coverage, repeated merchants, top category shares and plain-language bullets. By default it runs in **Offline** mode.
 - **Explain in English / தமிழில் விளக்கு** (optional): sends only aggregate stats — top category percentages, previous-period trend, coverage and uncategorized count — to `sarvam-105b`. No merchant names, narrations, dates or exact amounts are included.
 - **Trends** panel: month-over-month totals, category bars and a privacy-safe, totals-only share text.
 
 ### Step 5 — Save More
 
-The **Savings Coach** sits on the Insights view:
+The **Savings goal & opportunities** card sits on the Insights view:
 
 - **Savings goal** — one editable goal per account view (the “All” view is independent): name, target and saved-so-far amounts.
-- **Savings opportunities** — estimates what a 5%, 10%, 15% or 20% cut in repeated flexible spending could free up. Large outliers are excluded. Quick answers and the scenario maths run locally.
-- **Ask Undiyal** — quick local chips (Top spend, How to save, Compare), plus optional **Speak** (record a question), **Ask Sarvam** (send the displayed question to `sarvam-105b`) and **Listen** (send the displayed answer, including amounts, to `bulbul:v3` for speech in English or Tamil). The UI states exactly what is sent before each call.
+- **Savings opportunities** — estimates what a 5%, 10%, 15% or 20% cut in repeated flexible spending could free up (10% default). Large outliers are excluded, and each row shows the category base and the cut amount. On the demo December the categories are Food ₹9,570.00, Shopping ₹4,398.00 and Entertainment ₹1,947.00, giving **₹1,591.50** potential savings at 10% (Food ₹957.00). The selected percentage is shared with the Talk to Undiyal answers, so asking “Where can I save?” quotes the same figures.
 
 ### Sections & navigation
 
@@ -83,7 +86,7 @@ Both desktop and mobile use the same four destinations:
 | Section | Contents |
 | --- | --- |
 | **Overview** | Money out, money in, net cash flow, daily spending chart, top categories, links to Insights and Transactions. |
-| **Insights** | Monthly review, Savings Coach, Spending Insights, Trends. |
+| **Insights** | Talk to Undiyal (one-tap voice hero), Monthly review, Savings goal & opportunities, Spending Insights, Trends. |
 | **Transactions** | Searchable, filterable ledger with edit, delete-to-trash and restore; desktop table and mobile cards. |
 | **Tools** | Drawer with **Accounts, Budgets, Categories & Rules, Alerts, Trash, Security & Backup**, plus the link to the private session. Undo last import is available from the drawer header. |
 
@@ -112,9 +115,9 @@ flowchart LR
   UI --> PDF
   UI --> K
   API <--> L
-  UI -.->|record audio| S1
-  API -.->|text / aggregate stats / sanitized hints| S2
-  API -.->|answer text| S3
+  UI -.->|mic audio / question text / prompt chips| S1
+  API -.->|question text (intent only) / answer translation / phrases / aggregate stats / sanitized hints| S2
+  API -.->|displayed answer text| S3
 ```
 
 ### Privacy boundaries
@@ -124,11 +127,13 @@ flowchart LR
 | Statement files (CSV, Excel, PDF) | Yes | CSV/PDF parsing happens in the browser; Excel is parsed by the local Go API. No bank file is sent to Sarvam. |
 | Ledger | Yes | `backend/data/ledger.json` (git-ignored), plaintext unless locked. Backup export is encrypted. |
 | Duplicate checks, categorisation rules, balance checks, monthly insights | Yes | Pure local logic. |
-| Audio recordings (voice entry, spoken categories, coach questions) | No, when recorded | Sent to `saaras:v4` only for the recording the user starts. |
+| Audio recordings (voice entry, spoken categories, Talk to Undiyal mic) | No, when recorded | Sent to `saaras:v4` only for the recording the user starts (one tap on the Talk to Undiyal mic runs the disclosed loop). |
 | Text/voice expense phrases | No, for AI modes | Sent to `sarvam-105b` / `saaras:v4`; previews remain editable before saving. |
+| Talk to Undiyal question (typed, prompt chip or transcript) | No | Question text (no ledger data) goes to `sarvam-105b` for intent routing only; rupee figures are computed locally. |
 | Insight explanation | Aggregate only | No merchant names, raw narrations, dates or exact amounts. |
 | Category suggestions | Minimised hints | Requires explicit consent; only sanitized merchant hints are sent. |
-| Coach answer audio | Answer text incl. amounts | Sent to `bulbul:v3` only when the user presses Listen. |
+| Talk to Undiyal answer translation (Hindi, Bengali, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Odia) | No, when that answer language is chosen | The locally computed English answer incl. amounts goes to `sarvam-105b`; the translation is rejected if any rupee figure changes. |
+| Talk to Undiyal answer audio | Answer text incl. amounts | Sent to `bulbul:v3` (English or any of 10 Indian languages) when the voice loop or a prompt chip auto-speaks, or when the user presses Listen / Replay. |
 | Private session | Fully local | Standalone page under `/private/`; no API calls, no storage. |
 
 The Go API requires the `X-PaisaBol: 1` header on requests (sent by the app) and binds to `127.0.0.1` only. It is not an authenticated public API.

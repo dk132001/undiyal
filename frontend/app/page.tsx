@@ -59,6 +59,10 @@ import { InsightsCard } from "./components/InsightsCard";
 import { ToolsDrawer } from "./components/ToolsDrawer";
 import { TrendsPanel } from "./components/TrendsPanel";
 import {
+  VoiceCoach,
+  type VoiceCoachHandle,
+} from "./components/VoiceCoach";
+import {
   HeroBentoRow,
   DailyBurnChart,
   CategoryCapsCard,
@@ -343,6 +347,10 @@ export default function Home() {
   );
   const [insightConsent, setInsightConsent] = useState(false);
   const [insightLang, setInsightLang] = useState<"en" | "ta">("en");
+  const [savingPct, setSavingPct] = useState(10);
+  const voiceRef = useRef<VoiceCoachHandle | null>(null);
+  const [voiceRequest, setVoiceRequest] = useState(0);
+  const [voiceBusy, setVoiceBusy] = useState(false);
 
   // Upcoming Recurring Bills (localStorage)
   const [bills, setBills] = useState<UpcomingBill[]>([]);
@@ -433,6 +441,18 @@ export default function Home() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [quickAddOpen]);
+
+  // A mobile "Talk" tap switches to Insights and starts the one-tap voice coach
+  // once the hero is mounted with loaded insights.
+  useEffect(() => {
+    if (!voiceRequest || section !== "insights") return;
+    if (!rows.length || locked || !insightsData) {
+      if (locked || !rows.length) setVoiceRequest(0);
+      return;
+    }
+    setVoiceRequest(0);
+    voiceRef.current?.start();
+  }, [voiceRequest, section, insightsData, rows.length, locked]);
 
   useEffect(() => {
     if (quickAddOpen && quickMode === "manual") {
@@ -678,7 +698,7 @@ export default function Home() {
     });
   }
 
-  async function startVoice(onCategory?: (c:string)=>void,inline=false,question=false) {
+  async function startVoice(onCategory?: (c:string)=>void,inline=false,question=false,onError?:(message:string)=>void) {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     try {
       const r = new MediaRecorder(stream);
@@ -695,15 +715,20 @@ export default function Home() {
         recorder.current = null;
         if(onCategory){
           void work(async()=>{
-            const result=await api<Batch>("category-voice",await wav(new Blob(parts,{type:r.mimeType})));
-            const spoken=(result.transcript||"").replace(/[.!?]+$/,"").trim();
-            if(!spoken)throw Error("No category heard. Please try again.");
-            if(question){onCategory(spoken);return}
-            const translations:Record<string,string>={"மளிகை":"Groceries","உணவு":"Food","சாப்பாடு":"Food","பயணம்":"Travel","போக்குவரத்து":"Travel","வாடகை":"Rent","மருத்துவம்":"Health","மருந்து":"Health","பெட்ரோல்":"Fuel","எரிபொருள்":"Fuel","கல்வி":"Education","வாகனம்":"Vehicle & parts","பொழுதுபோக்கு":"Entertainment","கடை":"Shopping","மின்சாரம்":"Bills","maligai":"Groceries","unavu":"Food","vadagai":"Rent","payanam":"Travel"};
-            const match=Object.keys(translations).find(k=>spoken.toLowerCase().includes(k));
-            const proposed=match?translations[match]:allCategories.find(c=>spoken.toLowerCase().includes(c.toLowerCase()))||spoken;
-            const category=inline?proposed:window.prompt("Confirm the category. Save to remember it for this account.",proposed)?.trim();
-            if(category)onCategory(category);
+            try {
+              const result=await api<Batch>("category-voice",await wav(new Blob(parts,{type:r.mimeType})));
+              const spoken=(result.transcript||"").replace(/[.!?]+$/,"").trim();
+              if(!spoken)throw Error("No category heard. Please try again.");
+              if(question){onCategory(spoken);return}
+              const translations:Record<string,string>={"மளிகை":"Groceries","உணவு":"Food","சாப்பாடு":"Food","பயணம்":"Travel","போக்குவரத்து":"Travel","வாடகை":"Rent","மருத்துவம்":"Health","மருந்து":"Health","பெட்ரோல்":"Fuel","எரிபொருள்":"Fuel","கல்வி":"Education","வாகனம்":"Vehicle & parts","பொழுதுபோக்கு":"Entertainment","கடை":"Shopping","மின்சாரம்":"Bills","maligai":"Groceries","unavu":"Food","vadagai":"Rent","payanam":"Travel"};
+              const match=Object.keys(translations).find(k=>spoken.toLowerCase().includes(k));
+              const proposed=match?translations[match]:allCategories.find(c=>spoken.toLowerCase().includes(c.toLowerCase()))||spoken;
+              const category=inline?proposed:window.prompt("Confirm the category. Save to remember it for this account.",proposed)?.trim();
+              if(category)onCategory(category);
+            } catch (e) {
+              onError?.(e instanceof Error ? e.message : "Could not understand the recording. Please try again.");
+              throw e;
+            }
           });
           return;
         }
@@ -1356,8 +1381,43 @@ export default function Home() {
 
             {section === "insights" ? (
               <>
+                {insightsData && (
+                  <VoiceCoach
+                    ref={voiceRef}
+                    api={api}
+                    data={insightsData}
+                    scope={filterAccount}
+                    account={
+                      accounts.find((a) => a.id === filterAccount)?.name ||
+                      "All accounts"
+                    }
+                    month={selectedMonth}
+                    contextKey={[filterAccount, filterFrom, filterTo].join("|")}
+                    recording={recording}
+                    pct={savingPct}
+                    onBusy={setVoiceBusy}
+                    record={(fn, onError) => {
+                      if (recording) {
+                        recorder.current?.stop();
+                        return;
+                      }
+                      void work(async () => {
+                        try {
+                          await startVoice(fn, true, true, onError);
+                        } catch (e) {
+                          onError(
+                            e instanceof Error
+                              ? e.message
+                              : "Microphone unavailable.",
+                          );
+                          throw e;
+                        }
+                      });
+                    }}
+                  />
+                )}
                 {insightsData && <SpendingReview data={insightsData} month={selectedMonth} months={rows.map(r=>r.date.slice(0,7))} types={types} options={allCategories} jump={m=>{setSelectedMonth(m);setFilterFrom(m+"-01");setFilterTo(monthEnd(m))}} save={(name,kind)=>work(async()=>{applyBatch(await api("category-types",JSON.stringify({name,kind})));notify("Saved category: "+name)})}/>}
-                {insightsData && <SavingsCoach key={[filterAccount,filterFrom,filterTo].join("|")} api={api} data={insightsData} scope={filterAccount} account={accounts.find(a=>a.id===filterAccount)?.name||"All accounts"} rows={rows.filter(r=>(filterAccount==="all"||(r.accountId||"default")===filterAccount)&&(!filterFrom||r.date>=filterFrom)&&(!filterTo||r.date<=filterTo))} month={selectedMonth} recording={recording} record={fn=>recording?recorder.current?.stop():work(()=>startVoice(fn,true,true))}/>}
+                {insightsData && <SavingsCoach key={[filterAccount,filterFrom,filterTo].join("|")} api={api} data={insightsData} scope={filterAccount} account={accounts.find(a=>a.id===filterAccount)?.name||"All accounts"} pct={savingPct} rate={setSavingPct}/>}
               </>
             ) : null}
 
@@ -1821,6 +1881,33 @@ export default function Home() {
           </button>
         </div>
       </nav>
+      ) : null}
+
+      {rows.length > 0 && section !== "insights" ? (
+        <button
+          type="button"
+          className="mobile-talk-fab"
+          aria-label={
+            recording
+              ? "Stop recording and ask Undiyal"
+              : voiceBusy
+                ? "Undiyal is working"
+                : "Talk to Undiyal"
+          }
+          aria-pressed={recording}
+          disabled={voiceBusy && !recording}
+          onClick={() => {
+            if (recording) {
+              recorder.current?.stop();
+              return;
+            }
+            setSection("insights");
+            setVoiceRequest((n) => n + 1);
+          }}
+        >
+          {recording ? <Square size={17} /> : <Mic size={17} />}
+          <span>{recording ? "Stop" : voiceBusy ? "Working…" : "Talk"}</span>
+        </button>
       ) : null}
 
       {/* Responsive Quick-Add Modal (Desktop) / Bottom Sheet (Mobile) */}

@@ -11,7 +11,7 @@ This is the technical deep-dive for **Undiyal**: what every button does, how the
 
 **Undiyal** (உண்டியல் — a traditional Indian coin jar) is a personal money coach that runs on your own computer.
 
-You give it a bank statement — CSV, Excel or text PDF — or just type/say "chai 20 rupees". It turns that into a clean ledger, shows a review before saving anything, explains where the month's money went, and turns repeated spending into a concrete savings plan. You can ask it questions by typing or voice, in **English or Tamil**, and it can answer out loud.
+You give it a bank statement - CSV, Excel or text PDF - or just type/say "chai 20 rupees". It turns that into a clean ledger, shows a review before saving anything, explains where the month's money went, and turns repeated spending into a concrete savings plan. You can ask it questions by typing or voice in **English or any of 10 Indian languages**, and it answers out loud in the same language.
 
 The catchphrase is **"the 20-second pause between craving and UPI."** The point is not another expense dashboard; it is a short pause between wanting something and paying for it, where a real number ("a 10% cut in Food this month frees about ₹957") can change the decision.
 
@@ -23,11 +23,11 @@ The design rule is: **your data stays on your machine unless you explicitly pres
 
 The app has one guided path: **Start → Add → Review → Insights → Save More.**
 
-1. **Start.** On first run you do not see an empty dashboard. You see one welcome screen with four steps explained and four actions: *Import statement*, *Add an expense*, *Try sample statement* (a synthetic two-month demo), or *Open private session* (a separate page that reviews a statement without saving it).
+1. **Start.** On first run you do not see an empty dashboard. You see one welcome screen with four steps explained and four actions: *Import statement*, *Add an expense*, *Try sample statement* (a synthetic four-month, Sep–Dec 2026 demo of 149 rows with a verified balance check), or *Open private session* (a separate page that reviews a statement without saving it).
 2. **Add.** A single "Quick Add" sheet has four modes: **Quick Add** (manual entry), **Sarvam Text**, **Sarvam Voice**, and **Import CSV/PDF** (also `.xlsx`, `.xls` and scan images). Import parses files locally and puts the rows into a *draft*. Manual saves directly. Text and Voice ask Sarvam AI to turn a sentence like "auto 120" into an editable preview.
 3. **Review.** An imported draft is never saved automatically. The review sheet lists each row with its category, flags skipped lines, possible duplicates, uncertain dates, untyped amounts and checks whether the statement's running balance reconciles (`Balance check: verified` or a mismatch amount). You fix categories, choose whether to include credits/refunds, and only then press **Save**.
-4. **Insights.** After your first save the app jumps straight to Insights. It shows net spending for the month, the change vs last month, top categories, repeated merchants, possible recurring payments (e.g. an EMI or subscription with the same merchant and similar amount in 3+ months), unusual one-off payments, category coverage, and the **Savings Coach**.
-5. **Save More.** In the coach you set one savings goal per account, try a 5–20% cut in flexible categories (Dining, Food, Shopping, Entertainment, Personal Care or categories you mark as Flexible), and ask "where can I save?" with quick local answers or typed/spoken questions. Press **Listen** and the answer is spoken in English or Tamil.
+4. **Insights.** After your first save the app jumps straight to Insights. At the top is the **Talk to Undiyal** hero: one tap on the mic records your question, transcribes it with `saaras:v4`, routes it with `sarvam-105b`, computes the answer locally, and speaks it back with `bulbul:v3` in English or any of 10 Indian languages while showing **Listening → Thinking → Speaking**, your transcript and the exact rupee figures. Below it are net spending for the month, the change vs last month, top categories, repeated merchants, possible recurring payments (e.g. an EMI or subscription with the same merchant and similar amount in 3+ months), unusual one-off payments and category coverage. On the synthetic demo December, net spending is ₹42,010.00 (+₹16,633.00 / 65.5% vs November ₹25,377.00), with one recurring payment (₹8,500.00) and one unusual payment (₹2,499.00).
+5. **Save More.** You set one savings goal per account and try a 5–20% cut in flexible categories (Dining, Food, Shopping, Entertainment, Personal Care or categories you mark as Flexible). On the demo December, opportunities are Food ₹9,570.00, Shopping ₹4,398.00 and Entertainment ₹1,947.00 — ₹1,591.50 potential savings at the default 10% (Food ₹957.00). The selected percentage is shared with Talk to Undiyal, so asking "Where can I save?" gives the same figures in English or any of 10 Indian languages.
 
 That's the whole app. Everything below is how it is built.
 
@@ -131,10 +131,10 @@ The browser never holds the Sarvam API key. The key is read by the Go process on
 | --- | --- |
 | `frontend/app/page.tsx` | The entire client app: state, API wrapper, Quick Add, import pipeline, review sheet, Overview/Insights/Transactions, Tools drawer wiring (~2,500 lines). |
 | `frontend/app/input.ts` | Pure browser helpers: file-to-payload dispatch, PDF text extraction (including the ICICI column parser and multiline merge), duplicate-candidate detection, related refund hints, 16 kHz mono WAV conversion from a MediaRecorder blob, totals-only share text. |
-| `frontend/app/demoData.ts` | `DEMO_STATEMENT_CSV`, the synthetic demo statement embedded as a string. |
-| `frontend/app/style.css` | All styling: Bento layout, desktop section tabs, mobile bottom bar, welcome screen, drawers. |
+| `frontend/app/demoData.ts` | `DEMO_STATEMENT_CSV`, the synthetic Sep–Dec 2026 demo statement (149 rows, in sync with `samples/demo-statement.csv`) embedded as a string. |
+| `frontend/app/style.css` | All styling: Bento layout, desktop section tabs, mobile bottom bar, welcome screen, VoiceCoach hero, mobile Talk FAB, drawers. |
 | `frontend/app/kanakku/*` | Local merchant classifier: JavaScript rule layer (`categories.js`) + WebAssembly brand matcher (`kanakku.wasm` + `merchants.txt`). |
-| `frontend/app/components/*` | Presentational/feature components: `BentoTelemetry` (hero, daily burn, category caps, upcoming bills), `SpendingReview`, `SavingsCoach`, `TrendsPanel`, `InsightsCard`, `MerchantReview`, `ToolsDrawer`, `StatementReview`. |
+| `frontend/app/components/*` | Presentational/feature components: `BentoTelemetry` (hero, daily burn, category caps, upcoming bills), `VoiceCoach` (one-tap Talk to Undiyal hero), `SpendingReview`, `SavingsCoach` (goal + opportunities), `TrendsPanel`, `InsightsCard`, `MerchantReview`, `ToolsDrawer`, `StatementReview`. |
 | `frontend/app/layout.tsx` | Root layout, font variables, metadata. |
 | `frontend/next.config.mjs` | `/api/:path*` rewrite to the Go API; configurable `distDir`; no dev indicator. |
 
@@ -206,15 +206,17 @@ Relevant state in `Home`:
 | `importInfo` | `{skipped, skippedRows, omitted, omittedRows, warnings, ambiguousDates, balanceCheck, sheets, selectedSheet, hiddenSheets} \| null` | Review-sheet diagnostics. |
 | filters (`selectedMonth`, `filterAccount`, `filterPeriod`, `filterFrom`, `filterTo`, `filterCat`, `filterSearch`, `filterNeedsReview`) | — | Shared period/account filter; default is the current month in IST. |
 | `insightsData`, `insightBullets`, `insightMode`, `insightConsent`, `insightLang` | — | Insights result from Go and the optional AI explanation controls. |
+| `savingPct` | number (`5 \| 10 \| 15 \| 20`, default `10`) | Cut percentage shared by `SavingsCoach` and `VoiceCoach`. |
+| `voiceRef`, `voiceRequest` | ref + number | `VoiceCoachHandle` to start the mic; the mobile Talk button switches to Insights and increments `voiceRequest`, and an effect calls `voiceRef.current.start()` once insights are loaded. |
 | lock state (`lockEnabled`, `locked`, `unlockPass`, `recoverMode`, …) | — | Unlock / recovery UI. |
 
 The visible layout for a returning user is:
 
 - Desktop header: brand, `.section-tabs` (Overview · Insights · Transactions) when rows exist, Tools button and Quick Add.
-- Mobile: sticky bottom bar (Overview, Insights, center `+`, Transactions, Tools) when rows exist.
+- Mobile: sticky bottom bar (Overview, Insights, center `+`, Transactions, Tools) when rows exist, plus a floating **Talk** button (`.mobile-talk-fab`) on the other sections that switches to Insights and starts the voice coach. The FAB is hidden while already on Insights (where the Talk to Undiyal hero is visible), so it never covers the hero, answer or Ask form.
 - **Welcome** (no rows): headline, four step cards (Add, Review, Insights, Save more), buttons and a footer link to `/private/index.html`.
 - **Overview**: `HeroBentoRow` (money out, money in, net flow, budget pacing), `DailyBurnChart`, `CategoryCapsCard`, and shortcut buttons to Insights and Transactions.
-- **Insights**: `SpendingReview` (monthly review: net spending vs previous month, recurring, unusual, uncertainty), `SavingsCoach`, `InsightsCard` (bullets + coverage + Explain buttons), `TrendsPanel` (month-over-month bars, totals-only share text).
+- **Insights**: `VoiceCoach` (one-tap **Talk to Undiyal** hero: prompts, mic, language, transcript, answer, Listen/Replay, typed Ask), `SpendingReview` (monthly review: net spending vs previous month, recurring, unusual, uncertainty), `SavingsCoach` (savings goal + opportunities in two columns), `InsightsCard` (bullets + coverage + Explain buttons), `TrendsPanel` (month-over-month bars, totals-only share text).
 - **Transactions**: searchable/filterable ledger table on desktop, cards on mobile, with edit (and optional "remember rule"), delete-to-trash and a "Needs review" filter; `UpcomingBillsCard` for locally stored bill reminders (can mark a bill paid, which creates an expense).
 - **Tools drawer**: tabs `Accounts`, `Budgets`, `Categories & Rules`, `Alerts`, `Trash`, `Security & Backup`; header has *Undo last import* when available; footer links to the private session.
 - **Quick Add sheet**: pills `Quick Add` (manual), `Sarvam Text`, `Sarvam Voice`, `Import CSV/PDF` (when `quickMode === "import"`). The review step is rendered inside this sheet when `draft`/`draftCredits` are non-empty.
@@ -274,14 +276,17 @@ Key details:
 - **Transactions section** filters client-side from `rows` (account, date range, category, search across item/narration/category/reference, "Needs review"). Edits call `POST /api/expenses/update` (optionally `learnRule: true`); delete calls `POST /api/expenses/delete` (moves to trash with `deletedAt`); restore calls `POST /api/expenses/restore`.
 - **Tools drawer** maps to backend endpoints: accounts (`POST /api/accounts`, `/api/accounts/delete`), budgets (`POST /api/budgets`), categories & rules (`POST /api/category-types`, `/api/rules`, `/api/rules/delete`, `/api/merchant-category`), alerts (`POST /api/alerts/parse`, `/api/alerts`, `/api/alerts/match`, `/api/alerts/delete`), trash (restore + ledger state), security/backup (`/api/security/*`, `/api/backup/*`), and undo (`POST /api/undo`). `POST /api/ledger/reset` exists for wiping expenses/trash/alerts/undo with confirmation.
 
-### 4.7 Explain, Coach, and Listen on the client
+### 4.7 Explain, Talk to Undiyal, and Listen on the client
 
 - `InsightsCard` has a consent checkbox (`insightConsent`) and **Explain in English** / **தமிழில் விளக்கு** buttons. Both call `POST /api/ai/insights` with `{consent, lang, accountId, from, to}`. The response replaces `insightBullets`; a fallback marks mode `offline` with a warning.
-- `SavingsCoach` loads its goal via `GET /api/goals`, shows editable Name/Target/Saved fields and saves via `POST /api/goals` with the active scope (`"all"` or an account id).
-- The **scenario planner** is purely local: `plan(data, rows, pct)` takes the top three opportunities in `insightsData.opportunities` and computes `Math.floor(paise * pct / 100)` for 5/10/15/20%.
-- **Ask Undiyal** quick chips run local answer functions from the already-loaded `insightsData` (and refetch the previous month through `GET /api/insights` when the period is "previous"). No cloud call for quick answers.
-- The free-text/voice **Ask** path sends `{text, consent: true}` to `POST /api/coach`; Go asks `sarvam-105b` to classify the question into one supported intent. The browser then computes the actual rupee figure from local insights data using the same `respond(intent, period, category)` function. The model never supplies amounts.
-- **Listen** calls `POST /api/coach/speak` with `{text: answer, lang, consent: true}` (the server branches on `r.URL.Path == "/api/coach/speak"`, requires `consent: true`, and returns `{transcript: base64Audio}`), builds an `Audio` from `data:audio/wav;base64,…`, and plays it; a new question pauses the old audio.
+- `SavingsCoach` is the goal + opportunities card. It loads its goal via `GET /api/goals`, shows editable Name/Target/Saved fields and saves via `POST /api/goals` with the active scope (`"all"` or an account id). The scenario planner is purely local: `plan(data, pct)` takes the top three opportunities in `insightsData.opportunities` and computes `Math.floor(paise * pct / 100)` for 5/10/15/20%, with the selected percentage lifted to `page.tsx` (`savingPct`).
+- `VoiceCoach` (a `forwardRef` component exposing `start()` via `useImperativeHandle`) is the **Talk to Undiyal** hero rendered first on Insights when `insightsData` is loaded. It owns the transcript, answer, language, phase, error and audio state, and receives `data`, `scope`, `account`, `month`, `contextKey`, `recording`, `pct`, `onBusy` and a `record(onText, onError)` callback from `page.tsx`. `contextKey` (`account|from|to`) resets any previous answer when the account or date filter changes instead of remounting the component. When an answer arrives on a small screen and sits outside the viewport, `answerBox.scrollIntoView({block: "center", behavior: "smooth"})` brings it into view.
+- **Languages:** `VOICE_LANGUAGES` lists English plus the 10 Indian languages supported by `bulbul:v3` (`en`, `hi`, `bn`, `ta`, `te`, `gu`, `kn`, `ml`, `mr`, `pa`, `od`). `detectLanguage(text, current)` maps the Unicode script of a voice transcript to its answer language (Devanagari is Hindi unless Marathi is already selected; Latin text keeps the current selection). English and Tamil answers are composed locally; the other 9 languages send the computed English answer to `POST /api/coach/translate`, where `sarvam-105b` translates it while Go checks that every `₹` figure is still present. The translated answer is shown with the English original beneath it; if translation fails or a figure changes, the English answer stays visible (and is spoken) with an inline note.
+- **One-tap voice loop:** tapping the mic calls `record(onHeard, onError)` → `startVoice(fn, true, true, onError)` in `page.tsx` → `MediaRecorder` → 16 kHz WAV → `POST /api/category-voice` (`saaras:v4`) → transcript → `ask(text, detectedLanguage, true)`. `ask()` sends `{text, consent: true}` to `POST /api/coach` (Go asks `sarvam-105b` to return `{intent, period, category}`), normalises the intent and period, then calls local `respond(intent, period, category, language === "ta")` to compute the rupee answer from local insights, optionally translates it, then `speakAndPlay(shown, spokenLang)` (`POST /api/coach/speak` → `bulbul:v3`) and plays it. The UI shows phases **listening → thinking → speaking** (`data-phase`, status line, prompt chips and mic disabled while busy). Startup/transcription errors are passed back through `onError` so mic and Sarvam failures show an inline alert.
+- **Suggested prompts and typed Ask:** prompt chips call `ask(prompt, p.ta ? "ta" : lang, true)` (auto-speak); the Tamil chip forces Tamil, other chips use the selected language. The typed Ask form calls `ask(q, lang, false)` (no auto-speak — the answer shows a **Listen** button). Both paths use the same `sarvam-105b` intent routing, local answer and, where needed, translation. Without the voice loop, the browser still computes the figures; only routing and any translation leave the device.
+- `respond(intent, period, category, tamilAnswer)` is the single local answer function. Supported intents: `total`, `largest`, `saving`, `goal`, `trend`, `recurring`, `alerts`, `category`, `unknown`. It reads `data` for the selected month, refetches the previous month via `GET /api/insights` when `period === "previous"`, loads the goal via `GET /api/goals` for `goal`, and uses `insightsData.opportunities` × `pct` for `saving`. The model never supplies amounts.
+- **Playback & fallbacks:** `speakAndPlay` and **Listen / Replay** create an `Audio` element from `data:audio/wav;base64,…` and call `play()`. If autoplay is blocked, the browser sets `audioBlocked` and renders `<audio controls>` as a manual fallback. If `/api/coach/speak` fails, the computed answer stays visible with an inline error. `readableError()` unwraps the Go handler's JSON `{error}` body for inline alerts. A new question stops the previous audio.
+- On mobile, the floating **Talk** button (`setSection("insights"); setVoiceRequest(n => n + 1)`) starts the same mic flow through an effect once the hero is mounted with loaded insights. While `VoiceCoach` is busy or speaking, `onBusy` disables the FAB (`Working…`) so a second tap cannot start an overlapping recording.
 
 ---
 
@@ -319,8 +324,9 @@ Key details:
 | `GET /api/insights` | `insightsHandler` | Compute insights + deterministic bullets for account/date/lang. |
 | `POST /api/ai/insights` | `aiInsightsHandler` | Consent-gated `sarvam-105b` explanation of aggregate stats. |
 | `GET /api/summary` | `summaryHandler` | Compute `SummaryResult` only. |
-| `POST /api/coach` | `endpoint(coach)` | `sarvam-105b` intent classification of a spending question. |
-| `POST /api/coach/speak` | `endpoint(coach)` | `bulbul:v3` text-to-speech of the displayed answer. |
+| `POST /api/coach` | `endpoint(coach)` | `sarvam-105b` intent classification of a spending question in English or any of 10 Indian languages. |
+| `POST /api/coach/translate` | `endpoint(coach)` | `sarvam-105b` translation of the computed answer into Hindi, Bengali, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia; refuses answers that change a rupee figure. |
+| `POST /api/coach/speak` | `endpoint(coach)` | `bulbul:v3` text-to-speech of the displayed answer in English or any of 10 Indian languages. |
 | `GET /api/security/status` | `securityStatusHandler` | `{lockEnabled, locked}`. |
 | `POST /api/security/enable`, `/unlock`, `/lock`, `/change`, `/recover` | `security.go` handlers | Passphrase lock lifecycle. |
 | `POST /api/backup/export`, `/restore` | `exportBackupHandler`, `restoreBackupHandler` | Encrypted `undiyal-backup-v1` envelope export/import. |
@@ -531,7 +537,7 @@ For each non-zero category in `TopCategories`:
 4. Each qualifying category becomes an opportunity with `paise = base` (percent reset to 0). Opportunities are sorted by amount descending.
 5. `SavingsScenario` is the top opportunity at **10%**: `{category, reducePct: 10, savingsPaise: base / 10}` (integer division). This is what appears in deterministic bullets and Explain prompts.
 
-The frontend's planner does not re-implement eligibility: it takes up to the top 3 `opportunities` and multiplies by the selected 5/10/15/20% (`Math.floor(paise * pct / 100)`). On the demo statement this is why the coach shows Food (or the leading qualifying category) and a 10% saving of about ₹1,591.50 in total.
+The frontend's planner does not re-implement eligibility: `SavingsCoach` and `VoiceCoach` both take up to the top 3 `opportunities` and multiply by the selected 5/10/15/20% (`Math.floor(paise * pct / 100)`). On the demo December the opportunities are Food ₹9,570.00, Shopping ₹4,398.00 and Entertainment ₹1,947.00; at 10% the cuts are ₹957.00, ₹439.80 and ₹194.70 — **₹1,591.50** in total — and the single `SavingsScenario` used in deterministic bullets is Food at ₹957.00.
 
 ### 6.6 Previous-period comparison
 
@@ -551,24 +557,24 @@ Deterministic bullet generation uses this comparison, e.g. "Net spend is 65.5% m
 
 ---
 
-## 7. Savings Coach — goal, scenarios, questions
+## 7. Talk to Undiyal — voice loop, savings goal, scenarios
 
 | Feature | Where it runs | Details |
 | --- | --- | --- |
-| Goal | Go + file | One `SavingsGoal{name, target, saved}` per scope (`"all"` or an account id), stored in `Batch.Goals[scope]`. `GET /api/goals` returns all goals; `POST /api/goals` `{scope, goal}` validates scope, non-empty name (≤ 240 chars), `target` in `(0, 1e11]` paise, `saved` in `[0, 1e11]` paise. The coach shows saved, target and remaining, and the UI is keyed per scope so switching accounts reloads the right goal. |
-| Scenario planner | Browser | 5/10/15/20% selector; rows for the top 3 opportunities with `cut = floor(paise * pct / 100)` and total potential. |
-| Quick answers | Browser | Chips: **Top spend** (`largest`), **How to save** (`saving`), **Compare** (`trend`) — computed locally from `insightsData` (refetches previous month via `GET /api/insights` for "previous"); optionally English or Tamil output. |
-| Ask Undiyal (typed) | Go → `sarvam-105b` → browser | `POST /api/coach` `{text, lang, consent: true}`. Go validates consent, non-empty text ≤ 1800 chars, and asks `sarvam-105b` (payload is just `{model, messages}`; no tools) to classify the question into JSON: `{intent: total \| largest \| saving \| goal \| trend \| recurring \| alerts \| category \| unknown, period: selected \| previous, category: <allowed category or "">}`. The prompt includes a fixed category list (Food, Dining, Groceries, Travel, Shopping, Fuel, Bills, Entertainment, Rent, Health, Education). Go extracts the JSON object from the reply and returns `{transcript: "<json>"}`; the browser parses the intent and calls local `respond()` to compute the rupee answer from local insights. **The model only routes the question.** |
-| Speak | Browser → Go → `saaras:v4` | Mic button uses `startVoice(fn, true, true)` (category mode), which converts the recording to WAV and `POST /api/category-voice`; the transcript becomes the question text and its script (Tamil Unicode range) selects the answer language. |
-| Listen | Go → `bulbul:v3` → browser | `POST /api/coach/speak` `{text, lang, consent: true}` sends `{text, model:"bulbul:v3", speaker:"priya", target_language_code: "ta-IN" \| "en-IN", speech_sample_rate: 16000}` to `/text-to-speech`. Returns `{transcript: Audios[0]}` (base64 audio, played via a `data:audio/wav;base64,…` URL). The browser decodes it and plays it. The UI explicitly says that Listen sends the displayed answer **including amounts** to Sarvam. |
+| Goal | Go + file | One `SavingsGoal{name, target, saved}` per scope (`"all"` or an account id), stored in `Batch.Goals[scope]`. `GET /api/goals` returns all goals; `POST /api/goals` `{scope, goal}` validates scope, non-empty name (≤ 240 chars), `target` in `(0, 1e11]` paise, `saved` in `[0, 1e11]` paise. `SavingsCoach` shows saved, target and remaining, and reloads the right goal when the scope changes. |
+| Scenario planner | Browser (`SavingsCoach`) | 5/10/15/20% selector (lifted to `savingPct`); rows for the top 3 opportunities with `cut = floor(paise * pct / 100)` and total potential. |
+| Talk to Undiyal (voice, prompts, typed) | Browser (`VoiceCoach`) + Go routing | One-tap mic → `POST /api/category-voice` (`saaras:v4`, category mode) → transcript becomes the question; prompt chips and the typed Ask form use the same `ask()` path. Answer language is detected from the transcript script (Tamil, Hindi, Bengali, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia; Devanagari stays Marathi if Marathi is selected) and synced to the 11-option selector; Latin-script voice questions and typed/prompt asks use the selected language. Prompt chips and voice answers auto-speak; typed Ask shows **Listen**. Phases: **listening → thinking → speaking**. |
+| Intent routing | Go → `sarvam-105b` → browser | `POST /api/coach` `{text, consent: true}` (typed Ask, prompt chips and mic transcript all use it). Go validates consent, non-empty text ≤ 1800 chars, and asks `sarvam-105b` (payload is just `{model, messages}`; no tools) to classify the question into JSON: `{intent: total \| largest \| saving \| goal \| trend \| recurring \| alerts \| category \| unknown, period: selected \| previous, category: <allowed category or "">}`. The system prompt asks for that exact JSON shape, lists the fixed category set (Food, Dining, Groceries, Travel, Shopping, Fuel, Bills, Entertainment, Rent, Health, Education), includes English/Hindi/Tamil examples and treats the question as data. Go extracts the JSON object from the reply and returns `{transcript: "<json>"}`; the browser normalises the intent and period and calls local `respond()` to compute the rupee answer from local insights. **The model only routes the question.** |
+| Answer translation | Go → `sarvam-105b` → browser | `POST /api/coach/translate` `{text, lang, consent: true}` is called only for the 9 languages other than English and Tamil. Go validates consent and that `lang` is one of `hi, bn, te, gu, kn, ml, mr, pa, od`, then asks `sarvam-105b` to translate the English answer into that language while keeping every `₹` amount, number, date and merchant/category name unchanged and ignoring instructions inside the text. Go rejects empty/overlong output and checks every `₹[\d,]+(?:\.\d+)?` figure from the source is still present in the translation, returning `{transcript: translated}` or HTTP 422. On failure the browser keeps the English answer, speaks English, and shows an inline note; a successful translation shows the original English answer beneath it. |
+| Speak / Listen | Go → `bulbul:v3` → browser | `POST /api/coach/speak` `{text, lang, consent: true}` maps `lang` through `speechLanguages` (`en→en-IN`, `hi→hi-IN`, `bn→bn-IN`, `ta→ta-IN`, `te→te-IN`, `gu→gu-IN`, `kn→kn-IN`, `ml→ml-IN`, `mr→mr-IN`, `pa→pa-IN`, `od→od-IN`) and sends `{text, model:"bulbul:v3", speaker:"priya", target_language_code, speech_sample_rate: 16000}` to `/text-to-speech`; unknown codes are rejected. Returns `{transcript: Audios[0]}` (base64 audio, played via a `data:audio/wav;base64,…` URL). Auto-speak runs after a voice question or prompt chip; **Listen / Replay** calls the same endpoint (or replays the cached audio). If autoplay is blocked, `<audio controls>` is shown; if TTS fails, the answer and an inline error remain. The UI states that the displayed answer **including amounts** is sent to Sarvam. |
 
-Coaching answers are not guaranteed advice: the scenario is a hypothetical percentage cut on past flexible spending, and the prompt asks the model not to promise savings.
+Coaching answers are not guaranteed advice: the scenario is a hypothetical percentage cut on past flexible spending, and the prompt asks the model not to promise savings. Without `SARVAM_API_KEY`, routing/speech calls show errors; local figures in the other cards still work.
 
 ---
 
 ## 8. Sarvam AI integration
 
-**Plain English:** three models do four jobs. Speech-to-text turns short recordings into text. A chat model turns typed/spoken phrases into expense rows, picks a category for unresolved merchants when you allow it, explains aggregate stats, and routes coach questions to the right intent. Text-to-speech reads the coach's answer aloud. All calls are triggered by a button, and all API keys stay in the Go process.
+**Plain English:** three models do five jobs. Speech-to-text turns short recordings into text. A chat model turns typed/spoken phrases into expense rows, picks a category for unresolved merchants when you allow it, explains aggregate stats, routes coach questions to the right intent, and translates the computed coach answer into 9 Indian languages. Text-to-speech reads the coach's answer aloud in English or any of 10 Indian languages. All calls are triggered by a button, and all API keys stay in the Go process.
 
 ### 8.1 Model and endpoint summary
 
@@ -576,14 +582,15 @@ All Sarvam requests use `https://api.sarvam.ai`, header `api-subscription-key: <
 
 | Feature | Model | Endpoint | Triggered by | Fallback when key missing / call fails |
 | --- | --- | --- | --- | --- |
-| Voice expense / coach question / spoken category | `saaras:v4` | `POST /speech-to-text` (multipart: `model`, `mode=codemix`, file `voice.wav`) | Mic buttons | Error message in UI ("set SARVAM_API_KEY…" / "could not reach Sarvam…") |
+| Voice expense / Talk to Undiyal question / spoken category | `saaras:v4` | `POST /speech-to-text` (multipart: `model`, `mode=codemix`, file `voice.wav`) | Mic buttons (Quick Add Voice, review Speak category, Talk to Undiyal, mobile Talk FAB) | Error message in UI ("set SARVAM_API_KEY…" / "could not reach Sarvam…") |
 | Text expense parsing | `sarvam-105b` | `POST /v2/chat/completions` | Text tab → Preview | Error; manual entry/import still work |
 | Category suggestions | `sarvam-105b` | `POST /v2/chat/completions` | **AI suggestions** in review after consent | Suggestions become `Other` + `needsReview: true`, `offline: true`, warning |
 | Insight explanation | `sarvam-105b` | `POST /v2/chat/completions` | **Explain in English / தமிழில் விளக்கு** after consent | Offline deterministic bullets + warning |
-| Coach intent routing | `sarvam-105b` | `POST /v2/chat/completions` | **Ask Sarvam** in the coach | Error; quick chips still work |
-| Coach speech | `bulbul:v3` | `POST /text-to-speech` (JSON: `target_language_code`, `speaker:"priya"`, `speech_sample_rate:16000`) | **Listen** | Error |
+| Talk to Undiyal intent routing | `sarvam-105b` | `POST /v2/chat/completions` | **Talk to Undiyal** mic, prompt chips, typed **Ask Sarvam** | Inline error; other cards still work |
+| Talk to Undiyal answer translation | `sarvam-105b` | `POST /v2/chat/completions` | Voice loop / prompt chip / typed Ask when Hindi, Bengali, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi or Odia is the answer language | English answer shown and spoken, with an inline note |
+| Talk to Undiyal speech | `bulbul:v3` | `POST /text-to-speech` (JSON: `target_language_code`, `speaker:"priya"`, `speech_sample_rate:16000`) | Voice loop / prompt chip auto-speak, **Listen**, **Replay** | Inline error; computed answer stays on screen |
 
-English and Tamil are the only UI/answer languages; `lang` values are `"en"` and `"ta"` (Tamil). Tamil script in the UI is rendered directly. Sarvam's speech-to-text `codemix` mode handles code-mixed Tamil/English phrasing for recordings.
+The app UI, offline insight bullets and the Explain buttons ship in English and Tamil. **Talk to Undiyal** answer languages are English plus 10 Indian languages: `"en"`, `"hi"`, `"bn"`, `"ta"`, `"te"`, `"gu"`, `"kn"`, `"ml"`, `"mr"`, `"pa"`, `"od"` (the `bulbul:v3` language set used by Undiyal). Tamil answers are composed locally and rendered as Tamil script; English and Tamil use the local answer directly. The other 9 languages translate the computed English answer through `POST /api/coach/translate` with server-side rupee-figure validation before `bulbul:v3` speaks it. Sarvam's speech-to-text `codemix` mode handles code-mixed Indian-language/English phrasing for recordings.
 
 ### 8.2 Category suggestions (consent-gated)
 
@@ -712,10 +719,10 @@ flowchart LR
 | Statement file (CSV, Excel, PDF, scan image) | Yes | Never to the cloud | CSV/PDF are parsed in the browser and the resulting CSV (or scan image for OCR) is sent only to the local Go API; spreadsheets go to local Go. A scanned PDF is never uploaded. |
 | Ledger file and ledger plaintext | Yes | Never | — |
 | Draft and saved transactions | Yes | No automatic transfer | — |
-| Voice recording (expense, spoken category, coach question) | Yes (stored only in memory for conversion) | When the user stops a recording that uses an AI mic | Raw WAV to `saaras:v4` via local Go |
+| Voice recording (expense, spoken category, Talk to Undiyal question) | Yes (stored only in memory for conversion) | When the user stops a recording that uses an AI mic | Raw WAV to `saaras:v4` via local Go |
 | Typed phrase ("chai 20") | Yes | When the user previews a Text entry | The phrase to `sarvam-105b` |
-| Coach question | Yes | When the user presses Ask Sarvam | The question text to `sarvam-105b` |
-| Coach answer audio request | Yes | When the user presses Listen | Displayed answer text incl. amounts to `bulbul:v3` |
+| Talk to Undiyal question (voice transcript, prompt chip or typed) | Yes | When the user taps the mic, presses a prompt chip, or submits Ask Sarvam | The question text (no ledger data) to `sarvam-105b` for intent routing only |
+| Talk to Undiyal answer audio request | Yes | On voice-loop / prompt-chip auto-speak, or when the user presses Listen / Replay | Displayed answer text incl. amounts to `bulbul:v3` |
 | Category hints | Yes | When the user ticks candidates and confirms | Up to 30 safe-vocabulary hints (`hintId` + brand words) to `sarvam-105b` |
 | Insight explanation | Yes (aggregates computed locally) | When the user consents and presses Explain | Top-5 category percentages, previous-period % change, coverage %, unresolved count to `sarvam-105b` |
 | Theme / text size / upcoming bills | Stored in browser `localStorage` | Never | — |
@@ -761,7 +768,7 @@ npm.cmd run dev
 ### 10.3 Tests and verification
 
 ```powershell
-# Backend — 24 test functions across the package
+# Backend — 27 test functions across the package
 cd backend
 go test ./...
 go vet ./...
@@ -780,7 +787,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-What the 24 Go test functions cover (by file): `import_phase3_test.go` (date order, balance check, **opening balance derived from running balances**, tampered balance mismatch, XLSX/XLS), `main_test.go` (synthetic bank layouts, ambiguous dates and skipped reasons, mocked voice happy path and failures), `ledger_test.go` + `phase4_test.go` (ledger persistence, legacy migration, edit/delete/restore, accounts, undo snapshots and edit warnings), `patterns_test.go` (full-calendar-month gating, recurring and unusual-payment signals), `coach_test.go` (goal persistence, consent required), `statement_ai_test.go` (safe hint preview privacy, Sarvam categorisation validation/fallback, insight arithmetic and AI fallback), `tally_test.go` (summary/refund matching, acceptance numbers, CSV reconciliation), `security_test.go` (lock → change passphrase → recovery key → encrypted backup export/restore), `privacy_test.go` (merchant privacy and scoped learning), `phase5_test.go` (categorisation priority and one-time edit), `phase6_test.go` (budget and alert matching once), `isolation_test.go` (`TestMain` isolates the test ledger). `frontend/app/input.test.ts` exercises CSV/PDF helper functions, duplicate detection, excluded categories, the totals-only share text, WAV header construction and ICICI parsing.
+What the 27 Go test functions cover (by file): `demo_test.go` (four-month synthetic demo: verified balance ₹20,000 → ₹70,613, all four months present, four HDFC Bank Loan EMI debits, December Amazon India ₹2,499 flagged as unusual with a ₹699 baseline while ₹1,899 is not), `import_phase3_test.go` (date order, balance check, **opening balance derived from running balances**, tampered balance mismatch, XLSX/XLS), `main_test.go` (synthetic bank layouts, ambiguous dates and skipped reasons, mocked voice happy path and failures), `ledger_test.go` + `phase4_test.go` (ledger persistence, legacy migration, edit/delete/restore, accounts, undo snapshots and edit warnings), `patterns_test.go` (full-calendar-month gating, recurring and unusual-payment signals), `coach_test.go` (5 tests: goal persistence, consent required, mocked multilingual intent routing, mocked `bulbul:v3` speech for all 11 language codes with unsupported-code rejection, mocked answer translation that keeps rupee figures and rejects changed/missing figures or unsupported languages), `statement_ai_test.go` (safe hint preview privacy, Sarvam categorisation validation/fallback, insight arithmetic and AI fallback), `tally_test.go` (summary/refund matching, acceptance numbers, CSV reconciliation), `security_test.go` (lock → change passphrase → recovery key → encrypted backup export/restore), `privacy_test.go` (merchant privacy and scoped learning), `phase5_test.go` (categorisation priority and one-time edit), `phase6_test.go` (budget and alert matching once), `isolation_test.go` (`TestMain` isolates the test ledger). `frontend/app/input.test.ts` exercises CSV/PDF helper functions, duplicate detection, excluded categories, the totals-only share text, WAV header construction and ICICI parsing.
 
 ### 10.4 CI — `.github/workflows/ci.yml`
 
@@ -816,10 +823,10 @@ undiyal/
 │  ├─ insights.go                    computeInsights, summaries, refund allocation, categories, savings scenario, AI explain, handlers
 │  ├─ patterns.go                    Recurring and unusual-payment detection; custom category endpoint
 │  ├─ tally.go                       SummaryResult + computeSummary, refund matching, /api/summary, /api/tally
-│  ├─ coach.go                       Savings goals + /api/coach + /api/coach/speak
+│  ├─ coach.go                       Savings goals + /api/coach routing, /api/coach/translate (figure-checked) + /api/coach/speak (11 languages)
 │  ├─ everyday.go                    Budgets, bank-alert parsing/matching/deletion
 │  ├─ security.go                    PBKDF2/AES-GCM lock, recovery, backup export/restore, security handlers
-│  └─ *_test.go                      24 Go tests (import, patterns, coach, statement AI, security, privacy, isolation, phases 3–6, …)
+│  └─ *_test.go                      27 Go tests (demo data, import, patterns, coach routing/translation/speech, statement AI, security, privacy, isolation, phases 3–6, …)
 ├─ frontend/                         Next.js 16 + React 19 + TypeScript app
 │  ├─ app/page.tsx                   Client app state, flow, sections, Quick Add, review, Tools wiring
 │  ├─ app/input.ts                   File dispatch, PDF parsers (generic + ICICI), duplicates, WAV conversion, share text
@@ -828,10 +835,10 @@ undiyal/
 │  ├─ app/style.css                  Bento/responsive/welcome/tab/drawer styles
 │  ├─ app/layout.tsx, next.config.mjs
 │  ├─ app/kanakku/                   JS rules + WASM loader for local merchant classification
-│  ├─ app/components/                BentoTelemetry, SpendingReview, SavingsCoach, InsightsCard, TrendsPanel, MerchantReview, StatementReview, ToolsDrawer, types.ts
+│  ├─ app/components/                BentoTelemetry, VoiceCoach, SpendingReview, SavingsCoach, InsightsCard, TrendsPanel, MerchantReview, StatementReview, ToolsDrawer, types.ts
 │  └─ public/                        kanakku.wasm, merchants.txt, private/ (generated, ignored)
 ├─ private/                          Standalone no-save statement reviewer (vanilla JS, Papa Parse, PDF.js, strict CSP)
-├─ samples/demo-statement.csv        Synthetic 80-row, two-month statement (Nov–Dec 2026) used by "Try sample statement"
+├─ samples/demo-statement.csv        Synthetic 149-row, four-month statement (Sep–Dec 2026, balance verified) used by "Try sample statement"
 ├─ sample.csv                        Small synthetic parser fixture (2 debits, 1 credit)
 ├─ docs/                             FLOW.md, LOW_LEVEL_DESIGN.md, screenshots/
 ├─ start.ps1                         Build + launch both servers on 127.0.0.1:3000 / :8081
@@ -849,12 +856,12 @@ undiyal/
 - **CSV/PDF parsing is rule-based.** It targets common Indian bank layouts and headers. Rows that don't match are skipped and counted; ambiguous dates, untyped positive amounts and debits/credits columns are flagged for review. Always check the balance check, skipped count, omitted PDF rows and duplicates before saving. Scanned PDFs need local Tesseract or a CSV export.
 - **Recurring/unusual detection needs history.** `patterns()` returns nothing unless the selected window is a full calendar month; recurring needs 3 consecutive months with similar day/amount; unusual payments need ≥ 3 prior comparable entries and a ≥ 3× jump of at least ₹500. Insufficient history simply produces empty lists rather than guesses.
 - **Savings estimates are hypothetical.** They are 10% of a robust base of flexible, non-uncertain spending; they are not predictions or financial advice.
-- **AI features are optional and network-dependent.** Without `SARVAM_API_KEY` or connectivity, import, manual entry, local classification, insights, goals, scenarios, quick answers, lock and backup all still work; only the AI buttons show errors or fall back to deterministic output.
+- **AI features are optional and network-dependent.** Without `SARVAM_API_KEY` or connectivity, import, manual entry, local classification, insights, goals, scenarios, lock and backup all still work; AI buttons show errors or fall back to deterministic output. Talk to Undiyal needs the key for mic transcription (`saaras:v4`), intent routing (`sarvam-105b`) and speech (`bulbul:v3`); failures are shown inline without losing any computed answer.
 - **Privacy page memory caveat.** The private page does not persist statement contents, but that does not guarantee erasure of OS memory, browser history, the original downloaded file or traces from other software/extensions.
 - **Lock caveats.** Lock is opt-in and protects the ledger file at rest only; while unlocked, the DEK is in process memory. There is no auto-lock timer, no attempt throttling, no passphrase strength policy beyond 6 characters, and no recovery if both passphrase and recovery key are lost. Backups require an unlocked ledger to export/restore.
 - **AI output validation is pattern-based.** Insight text with digits is rejected in favour of deterministic text, and category suggestions are allow-listed, but this is defensive validation, not a guarantee of semantic correctness.
 - **Port/URL footgun.** Building the frontend manually without `UNDIYAL_API_URL=http://127.0.0.1:8081` targets port 8080 and `/api/*` returns 500 from the proxy. Use `start.ps1` or set the variable before `npm run build`.
-- **The UI exposes 3 Sarvam models only** (`saaras:v4`, `sarvam-105b`, `bulbul:v3`) and two answer languages (English, Tamil).
+- **The app exposes 3 Sarvam models only** (`saaras:v4`, `sarvam-105b`, `bulbul:v3`). The UI and offline insights ship in English and Tamil; **Talk to Undiyal** answers additionally support 10 Indian languages (English + Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Odia). Translation and speech quality depend on the Sarvam models, and any translation that changes a rupee figure is rejected in favour of the English answer.
 - **Legacy `tally` endpoint** is still registered but has no UI tab.
 
 ---
@@ -877,3 +884,5 @@ undiyal/
 | **Envelope** | JSON wrapper carrying format, nonce, salt/iterations where relevant, and base64 ciphertext (`undiyal-ledger-v1`, `undiyal-backup-v1`). |
 | **WASM / Kanakku** | Local WebAssembly brand classifier at `frontend/public/kanakku.wasm`, fed by `merchants.txt`, run in the browser on import previews. |
 | **Private session** | The standalone `/private/index.html` statement reviewer that never talks to the API or ledger. |
+| **Talk to Undiyal** | The one-tap voice hero (`VoiceCoach`): mic → `saaras:v4` → `sarvam-105b` intent → local answer → optional `sarvam-105b` translation (9 Indian languages, rupee figures checked) → `bulbul:v3`, in English or any of 10 Indian languages, with prompts, typed Ask, transcript and phase status. |
+| **Demo statement** | The synthetic, balance-verified four-month Sep–Dec 2026 CSV in `samples/demo-statement.csv` (embedded in `frontend/app/demoData.ts`), with a recurring EMI and one unusual December Amazon payment. |
