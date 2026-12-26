@@ -1,0 +1,19 @@
+Bills|chennaimetrowater
+Credit Bill|creditcardpayment|creditcardbill|ccbillpayment|creditcardautopay
+Subscriptions|amazonprime|primevideo|youtubepremium|jiohotstar|spotify|netflix|sonyliv
+Groceries|instamart|swiggymart|bigbasket|bbdaily|blinkit|zepto|jiomart|avenuesupermart|dmartindia|reliancefresh|reliancesmart|countrydelight|freshtohome|nilgiris|pazhamudir|aavin|kirana|provisionstore|vegetables|fruitshop|grocerymart|milkdairy|dairymilkshop|chickenstall|supermarket|supermart|grocery|groceries|maligai|kaikari|மளிகை|பழமுதிர்|ஆவின்
+Healthcare|apollopharm|apollohealth|apollohospital|medplus|pharmeasy|netmeds|tataonemg|pharmacy|medicalstore|medicals|diagnostics|hospital|மருந்தகம்
+Fuel|indianoil|hindpetro|hindustanpetro|bharatpetro|petrolpump|fuelstation|fillingstation|hpcl|bpcl|iocl|பெட்ரோல்
+Travel|irctc|makemytrip|redbus|goibibo|cleartrip|ixigo|airindia|indigoair|abhibus|tnstc
+Transport|chennaimetro|metrorail|chennaimetr|cmrl|nammayatri|autorickshaw|autofare|busfare|rapido|olacabs|olaelectricride|uberindia|ubertrip|fasttracktaxi|redtaxi|chennaione|bangaloremetro|டாக்ஸி
+Bills|tangedco|tneb|tnpdl|bescom|tsspdcl|tatapower|electricitybill|indianegas|bharatgas|hpgas|மின்சாரம்
+Mobile & Internet|jiofiber|jioairfiber|rechargejio|jioprepaid|airtelrecharge|airtelbroadband|actfibernet|hathway|bsnlrecharge|mobileprepaid|mobilerecharge
+Dining|swiggy|zomato|eatsure|dominos|mcdonald|burgerking|starbucks|chaipoint|pizzahut|freshmenu|saravanabhavan|sangeethaveg|muruganidli|adyarananda|annapoorna|thalappakatti|dindigulbiriyani|biriyani|briyani|tiffincentre|tiffincenter|tiffins|mealscorner|veghotel|idlykadai|teacorner|teapoint|teacafe|teacentre|teaclub|teahouse|teashop|teakadai|teastall|teatime|coffeeshop|kaapi|unavagam|messhotel|restaurant|bakery|உணவகம்|தேநீர்|பிரியாணி
+Entertainment|pvrinox|bookmyshow|sathyamcinemas|cinemastickets|ticketnew
+Shopping|amazonindia|flipkart|meesho|myntra|reliancedigital|decathlon|saravanastores|chennaisilks|pothys|nallisilks|jeyachandrantextiles|textiles|ஜவுளி
+Investments|zerodha|groww|kuvera|mutualfund|upstox
+Insurance|licpremium|policybazaar|lifeinsurance|healthinsurance
+Education|schoolfees|collegefees|tuitionfees|பள்ளிக்கட்டணம்
+Personal care|haircut|naturalsalon|greentrends|beautyparlour
+
+Vehicle & parts|carwash|bikewash|autoparts|spareparts|autoservice|automobiles|tyres|wheelalignment

@@ -1,0 +1,3 @@
+:HL["/undiyal/_next/static/css/90f26f65075541d8.css","style"]
+1:[["children",{"s":"__PAGE__","h":160}]]
+0:{"b":"YZaQvdn23D2efelyh7Xx1","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
