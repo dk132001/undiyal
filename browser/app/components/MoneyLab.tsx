@@ -3,8 +3,15 @@ import { askService } from "../browser";
 import { TALK_LANG_LABELS } from "../i18n";
 import { formatINR as money, type Row } from "./types";
 import { check } from "../afford";
-import { isExcludedCategory } from "../input";
+import { summarizeLedger } from "../finance";
 import { BookOpen, Calculator, Sprout } from "lucide-react";
+
+function endOfMonth(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m) return ym + "-31";
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${ym}-${String(last).padStart(2, "0")}`;
+}
 
 export function PrismPick({
   name,
@@ -52,7 +59,8 @@ export function PrismPick({
       <summary>Suggest with Prism</summary>
       <small>
         For {name}, describe the purchase without names or IDs. Only this hint
-        and category labels (including custom ones) go to Sarvam.
+        and category labels (including custom ones) are sent to Sarvam AI for
+        this suggestion.
       </small>
       <input
         aria-label="Purchase hint"
@@ -131,34 +139,33 @@ export function MoneyLab({
   month,
   rows,
   limit,
-  income,
+  income, reserve="0", unpaid=0,
   language,
 }: {
   month: string;
   rows: Row[];
   limit: number;
-  income: number;
+  income: number; reserve?:string; unpaid?:number;
   language: string;
 }) {
   const [tab, open] = useState(-1),
     [price, buy] = useState(""),
     [pay, earn] = useState(income ? String(income / 100) : ""),
-    [goal, save] = useState("0"),
-    [bills, owe] = useState("0");
+    [goal, save] = useState(reserve),
+    [bills, owe] = useState(String(unpaid/100));
   const [index, next] = useState(0),
     [weekly, adjust] = useState(100),
     [lang, languageTo] = useState(language === "en" ? "ta" : language);
   const [translation, translated] = useState({ source: "", value: "" }),
     [busy, wait] = useState(false);
   useEffect(() => earn(income ? String(income / 100) : ""), [income]);
-  const spent = rows
-    .filter(
-      (r) =>
-        r.date.startsWith(month) &&
-        r.direction !== "credit" &&
-        !isExcludedCategory(r.category),
-    )
-    .reduce((n, r) => n + r.paise, 0);
+  const spent = summarizeLedger(
+    rows,
+    [],
+    "all",
+    `${month}-01`,
+    endOfMonth(month),
+  ).summary.netSpendPaise;
   const result = check(price, pay, goal, bills, limit, spent);
   const answer = result
     ? result.after < 0
@@ -187,7 +194,7 @@ export function MoneyLab({
         <input
           placeholder="₹"
           inputMode="decimal"
-          maxLength={13}
+          maxLength={18}
           value={value}
           onChange={(e) => change(e.target.value)}
         />
@@ -207,7 +214,7 @@ export function MoneyLab({
                 aria-expanded={tab === i}
                 onClick={() => open(tab === i ? -1 : i)}
               >
-                <Icon size={18} />
+                <Icon size={18} aria-hidden="true" />
                 {s}
               </button>
             );
@@ -243,14 +250,16 @@ export function MoneyLab({
           ) : (
             <p>
               Enter a positive price and your planned monthly income. Use up to
-              two decimals, without commas.
+              two decimals. Indian commas are welcome, e.g. 1,25,000.50.
             </p>
           )}
           <small>
             Uses the lower of your monthly limit and income minus planned
-            savings, then subtracts spending and unpaid bills. Excludes credits
-            and self transfers. Check for missing expenses. This estimate
-            doesn’t check your bank balance or record a purchase.
+            savings, then subtracts confirmed spending and unpaid bills.
+            Transfers, cash withdrawals, investments and card bill payments are
+            excluded, and matched refunds reduce spending. Check for missing
+            expenses. This estimate doesn’t check your bank balance or record a
+            purchase.
           </small>
         </div>
       )}
@@ -262,6 +271,7 @@ export function MoneyLab({
             Set aside {money(weekly * 100)} a week
             <input
               type="range"
+              aria-label="Weekly amount to set aside in rupees"
               min="25"
               max="2000"
               step="25"
@@ -274,6 +284,7 @@ export function MoneyLab({
             {money(weekly * 400)} in four weeks, before interest
           </div>
           <button
+            type="button"
             className="btn-ghost"
             onClick={() => next((index + 1) % ideas.length)}
           >
@@ -313,11 +324,12 @@ export function MoneyLab({
                 </option>
               ))}
           </select>
-          <button disabled={busy} onClick={translate}>
-            {busy ? "Translating…" : "Translate with Mayura"}
+          <button type="button" disabled={busy} onClick={translate}>
+            {busy ? "Translating…" : "Translate with Sarvam AI"}
           </button>
           <small>
-            Only the English advice goes to Sarvam. Amounts stay here.
+            Only the English advice is sent to Sarvam AI for translation.
+            Amounts stay here.
           </small>
           {translation.source === phrase + lang && (
             <p role="status">{translation.value}</p>

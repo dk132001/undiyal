@@ -1,3 +1,4 @@
+import VaultGate from "./VaultGate";
 import SessionBar from "./SessionBar";
 import type { Metadata, Viewport } from "next";
 import { Nunito, JetBrains_Mono } from "next/font/google";
@@ -43,7 +44,7 @@ export default function RootLayout({
       className={`${nunito.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body><SessionBar/>{children}</body>
+      <body><VaultGate><SessionBar/>{children}</VaultGate></body>
     </html>
   );
 }

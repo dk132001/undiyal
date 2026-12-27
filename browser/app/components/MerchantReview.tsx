@@ -1,9 +1,10 @@
 import {PrismPick} from "./MoneyLab"
-import {useState} from "react";
+import {useId,useState} from "react";
 import {Mic,Square,ChevronDown} from "lucide-react";
 import {formatINR,type Row} from "./types";
-import {TALK_LANG_LABELS,type TalkLang} from "../i18n";
+import {type TalkLang} from "../i18n";
 import {categoryKeys,localized,spokenLabel} from "../categoryLabels";
+import {groupMerchantReview,includedRows,rowSelectionKey} from "../merchantIntelligence";
 
 type Selection={items:Row[];category:string};
 type Props={example?:boolean;
@@ -12,71 +13,118 @@ type Props={example?:boolean;
  categories:string[];accountName:(r:Row)=>string;language:TalkLang;
  suggestions:Map<string,string>;create:(name:string,kind:string)=>Promise<string>;
 };
+const NO_EXCLUSIONS:Set<string>=new Set();
 export function MerchantReview({example,rows,saved,apply,speak,recording,busy,title,categories,accountName,language,suggestions,create}:Props){
- const [lang,choose]=useState(language);
- const t=(k:string)=>localized(lang,k);
+ const t=(k:string)=>localized(language,k);
  const [query,search]=useState("");
  const [active,listen]=useState("");
  const [values,set]=useState<Record<string,string>>({});
+ const [excluded,setExcluded]=useState<Record<string,Set<string>>>({});
+ const [skipped,setSkipped]=useState<Set<string>>(()=>new Set());
+ const [showSkipped,setShowSkipped]=useState(false);
  const [adding,add]=useState("");
  const [newName,rename]=useState("");
  const [kind,assign]=useState("Flexible");
  const [error,report]=useState("");
  const [creating,pending]=useState(false);
- const groups=new Map<string,Row[]>();
- for(const r of rows){
-   if(r.direction==="credit"||(!r.needsReview&&r.category.toLowerCase()!=="other")||!r.merchantKey)continue;
-   const list=groups.get(r.merchantKey)||[];
-   list.push(r);groups.set(r.merchantKey,list);
+ const listId=useId();
+ const groups=groupMerchantReview(rows,{title,accountName,suggestions});
+ if(!groups.length)return null;
+ const activeGroups=groups.filter(g=>!skipped.has(g.key));
+ const skippedCount=groups.length-activeGroups.length;
+ const total=activeGroups.reduce((n,g)=>n+g.count,0);
+ const aiCount=activeGroups.filter(g=>suggestions.has(g.key)||Boolean(g.suggestion)).length;
+ const change=(key:string,v:string)=>set(old=>({...old,[key]:v}));
+ const toggleRow=(key:string,rk:string)=>setExcluded(old=>{
+  const next=new Set(old[key]||[]);
+  if(next.has(rk))next.delete(rk);else next.add(rk);
+  return {...old,[key]:next};
+ });
+ const skipGroup=(key:string)=>setSkipped(old=>{const next=new Set(old);next.add(key);return next});
+ const restoreGroup=(key:string)=>setSkipped(old=>{const next=new Set(old);next.delete(key);return next});
+ const selections:Selection[]=[];
+ for(const g of activeGroups){
+  const category=values[g.key]?.trim();
+  if(!category||category.toLowerCase()==="other")continue;
+  const items=includedRows(g.rows,excluded[g.key]||NO_EXCLUSIONS);
+  if(items.length)selections.push({items,category});
  }
- if(!groups.size)return null;
- const sorted=[...groups].sort(([a,x],[b,y])=>Number(suggestions.has(b))-Number(suggestions.has(a))||y.length-x.length||title(x[0]).localeCompare(title(y[0])));
- const selections=sorted.map(([key,items])=>({items,category:values[key]?.trim()})).filter(x=>x.category&&x.category.toLowerCase()!=="other");
+ const selectedPayments=selections.reduce((n,c)=>n+c.items.length,0);
  const options=[...new Set([...categoryKeys,...categories,...Object.values(values)])].filter(c=>c&&!["Other","Refund","Income"].includes(c));
- const visible=sorted.filter(([key,list])=>[key,title(list[0]),accountName(list[0]),t(suggestions.get(key)||"")].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
- const total=sorted.reduce((n,[,v])=>n+v.length,0);
+ const needle=query.trim().toLowerCase();
+ const matched=groups.filter(g=>{
+  const key=g.key;
+  return [key,g.title,g.accountName,g.rationale.text,g.aliases.join(" "),g.suggestion||"",suggestions.get(key)||"",t(suggestions.get(key)||"")].join(" ").toLowerCase().includes(needle);
+ });
+ const visible=matched.filter(g=>showSkipped||!skipped.has(g.key));
  return <details className="merchantHub" open={example||suggestions.size>0||undefined}>
- <summary><span><strong>{t("Review merchants")} ({groups.size})</strong><small>{total} {t("payments")}{suggestions.size>0?" · Sarvam AI "+sorted.filter(([k])=>suggestions.has(k)).length:""}</small></span><ChevronDown size={18}/></summary>
+ <summary><span><strong>{t("Review merchants")} ({activeGroups.length})</strong><small>{total} {t("payments")}{suggestions.size>0?" · AI hints "+aiCount:""}</small></span><ChevronDown size={18}/></summary>
  <div className="merchantBody">
  <div className="merchantFilters"><input type="search" aria-label={t("Search")} placeholder={t("Search")} value={query} onChange={e=>search(e.target.value)}/>
- <select aria-label="Category language" value={lang} onChange={e=>choose(e.target.value as TalkLang)}>{Object.entries(TALK_LANG_LABELS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+ {skippedCount>0&&<label className="merchantSkippedToggle"><input type="checkbox" checked={showSkipped} onChange={e=>setShowSkipped(e.target.checked)}/><span>Show skipped ({skippedCount})</span></label>}
+ </div>
+ <datalist id={listId}>{options.map(c=><option key={c} value={c}>{t(c)}</option>)}</datalist>
  <div className="merchantList">
- {!visible.length&&<p>{t("Search")} · 0</p>}
- {visible.map(([key,list])=>{
- const change=(v:string)=>set(old=>({...old,[key]:v}));
- const name=title(list[0]),live=recording&&active===key;
- const local=[...new Set(list.map(r=>r.category).filter(c=>c!=="Other"))];
- const ai=suggestions.get(key);
- const hint=ai||(local.length===1?local[0]:"");
- const upi=/^upi[/-]/i.test(list[0].originalNarration||list[0].item);
- const shortcuts=[...new Set([hint,upi?"Personal transfer":"Shopping","Food","Groceries","Travel"].filter(Boolean))].slice(0,3);
- return <div key={key} className="merchantLine">
- <details><summary><strong>{name}</strong><small>{accountName(list[0])} · {list.length} {t("payments")} · {formatINR(list.reduce((n,r)=>n+r.paise,0))}</small></summary>
- {list.map((r,i)=><p key={i}>{r.date} · {formatINR(r.paise)} · {r.originalNarration||r.item}</p>)}</details>
- <div className="categoryPanel">{example && saved && list.length===21 && list.every(r=>r.originalNarration?.includes("cornerbasket@demo")) && <div style={{marginBottom:10}}>
- <button type="button" aria-label="Replay Tamil example" onClick={()=>{const audio=new Audio('/undiyal/groceries.wav');void audio.play().catch(()=>{});change(spokenLabel("மளிகை")||"Groceries")}}>▶ Replay Tamil example</button>
- <small style={{display:"block",marginTop:5}}>Recorded Saaras result · மளிகை → Groceries. Or choose your own category.</small></div>}
- <div className="categoryChips">{shortcuts.map(c=><button type="button" key={c} className="btn-ghost" data-hint={c===hint} aria-pressed={values[key]===c} onClick={()=>change(values[key]===c?"":c)}>{c===hint?(ai?"Sarvam · ":"")+t("Suggested")+" · ":""}{t(c)}</button>)}</div>
- <PrismPick key={key} name={name} categories={options} choose={change}/>
- <div className="merchantPick">
- <select aria-label={t("Choose category")+" · "+name} value={values[key]||""} onChange={e=>{if(e.target.value==="__add__"){add(key);rename("");report("");return}change(e.target.value)}}>
- <option value="">{t("Choose category")}</option><option value="__add__">+ {t("Add category")}</option>
- {options.map(c=><option key={c} value={c}>{t(c)}</option>)}</select>
- <button type="button" aria-label={live?t("Stop"):t("Speak category")+" · "+name} disabled={busy||(recording&&!live)} onClick={()=>{listen(key);speak(v=>change(spokenLabel(v)||v))}}>{live?<Square size={16}/>:<Mic size={17}/>}</button>
+ {!visible.length&&<p className="merchantEmpty">{skippedCount===groups.length&&!showSkipped&&!query.trim()?"All merchants are skipped for this save. Turn on Show skipped above to restore them.":`${t("Search")} · 0`}</p>}
+ {visible.map(group=>{
+  const key=group.key,name=group.title,isSkipped=skipped.has(key);
+  const ex=excluded[key]||NO_EXCLUSIONS;
+  const inc=includedRows(group.rows,ex);
+  const live=recording&&active===key;
+  const local=[...new Set(group.rows.map(r=>r.category).filter(c=>c!=="Other"))];
+  const ai=suggestions.get(key)||group.suggestion;
+  const hint=ai||(local.length===1?local[0]:"");
+  const edited=values[key];
+  const first=group.rows[0];
+  const upi=/^upi[/-]/i.test(first.originalNarration||first.item);
+  const shortcuts=[...new Set([hint,upi?"Personal transfer":"Shopping","Food","Groceries","Travel"].filter(Boolean))].slice(0,3);
+  const pick=(v:string)=>change(key,v);
+  const rationale=<div className="merchantRationaleRow"><div>
+   <p className="merchantRationale">{group.rationale.text}</p>
+   {group.aliases.length>1&&<p className="merchantAliases">Aliases: {group.aliases.slice(0,3).join(", ")}</p>}
+  </div>{isSkipped
+   ?<button type="button" className="btn-ghost merchantRestore" onClick={()=>restoreGroup(key)}>Restore</button>
+   :<button type="button" className="btn-ghost merchantSkip" onClick={()=>skipGroup(key)}>Skip</button>}</div>;
+  return <div key={key} className="merchantLine" data-skipped={isSkipped||undefined}>
+  <details><summary><strong>{name}</strong><small>{group.accountName} · {group.count} {t("payments")} · {formatINR(group.totalPaise)}</small></summary>
+  {group.rows.map((r,i)=>{const rk=rowSelectionKey(r,i);return <label key={`${rk}:${i}`} className="merchantException">
+   <input type="checkbox" checked={!ex.has(rk)} disabled={isSkipped} aria-label={`Include payment — ${name} — ${r.date} — ${formatINR(r.paise)}`} onChange={()=>toggleRow(key,rk)}/>
+   <span>{r.date} · {formatINR(r.paise)} · {r.originalNarration||r.item}</span>
+  </label>})}
+  {inc.length<group.rows.length&&<small className="merchantIncluded">Included: {inc.length} of {group.rows.length}{inc.length?" — exceptions apply to this save only":" — none of this merchant will be applied"}</small>}
+  </details>
+  {isSkipped?<div className="categoryPanel merchantSkippedPanel">
+   {rationale}
+   <small>Skipped for this save. Restore to review and include {name} again.</small>
+  </div>:<div className="categoryPanel">
+   {rationale}
+   {example && saved && group.rows.length===21 && group.rows.every(r=>r.originalNarration?.includes("cornerbasket@demo")) && <div style={{marginBottom:10}}>
+   <button type="button" aria-label="Replay Tamil example" onClick={()=>{const audio=new Audio('/undiyal/groceries.wav');void audio.play().catch(()=>{});pick(spokenLabel("மளிகை")||"Groceries")}}>▶ Replay Tamil example</button>
+   <small style={{display:"block",marginTop:5}}>Recorded example result · மளிகை → Groceries. Or choose your own category.</small></div>}
+   <div className="categoryChips">{shortcuts.map(c=><button type="button" key={c} className="btn-ghost" data-hint={c===hint} aria-pressed={values[key]===c} onClick={()=>pick(values[key]===c?"":c)}>{c===hint?(ai?"AI · ":"")+t("Suggested")+" · ":""}{t(c)}</button>)}</div>
+   <label className="suggestionEdit"><span className="suggestionEditLabel">Suggestion</span>
+   <input type="text" list={listId} autoComplete="off" maxLength={60} placeholder={t("Choose category")} aria-label={`Edit suggestion — ${name}`} value={edited??hint} onChange={e=>pick(e.target.value)}/></label>
+   <PrismPick key={key} name={name} categories={options} choose={pick}/>
+   <div className="merchantPick">
+   <select aria-label={t("Choose category")+" · "+name} value={edited||""} onChange={e=>{if(e.target.value==="__add__"){add(key);rename("");report("");return}pick(e.target.value)}}>
+   <option value="">{t("Choose category")}</option><option value="__add__">+ {t("Add category")}</option>
+   {options.map(c=><option key={c} value={c}>{t(c)}</option>)}</select>
+   <button type="button" aria-label={live?t("Stop"):t("Speak category")+" · "+name} disabled={busy||(recording&&!live)} onClick={()=>{listen(key);speak(v=>pick(spokenLabel(v)||v))}}>{live?<Square size={16}/>:<Mic size={17}/>}</button>
+   </div>
+   {adding===key&&<div className="newCategory">
+   <input maxLength={40} placeholder={t("Category name")} aria-label={t("Category name")} value={newName} onChange={e=>rename(e.target.value)}/>
+   <select aria-label="Category type" value={kind} onChange={e=>assign(e.target.value)}>{["Flexible","Essential","Fixed"].map(k=><option key={k} value={k}>{t(k)}</option>)}</select>
+   <button type="button" disabled={!newName.trim()||creating} onClick={async()=>{pending(true);try{
+   const cleanName=newName.trim().replace(/\s+/g," ");
+   const existing=spokenLabel(cleanName)||options.find(c=>c.toLowerCase()===cleanName.toLowerCase());
+   pick(existing||await create(cleanName,kind));add("");
+   }catch(e){report(String(e))}finally{pending(false)}}}>{t("Save")}</button>
+   <button type="button" className="btn-ghost" disabled={creating} onClick={()=>add("")}>{t("Cancel")}</button>
+   {error&&<small role="alert">{error}</small>}</div>}
+  </div>}
+  </div>})}
  </div>
- {adding===key&&<div className="newCategory">
- <input maxLength={40} placeholder={t("Category name")} aria-label={t("Category name")} value={newName} onChange={e=>rename(e.target.value)}/>
- <select aria-label="Category type" value={kind} onChange={e=>assign(e.target.value)}>{["Flexible","Essential","Fixed"].map(k=><option key={k} value={k}>{t(k)}</option>)}</select>
- <button type="button" disabled={!newName.trim()||creating} onClick={async()=>{pending(true);try{
- const name=newName.trim().replace(/\s+/g," ");
- const existing=spokenLabel(name)||options.find(c=>c.toLowerCase()===name.toLowerCase());
- change(existing||await create(name,kind));add("");
- }catch(e){report(String(e))}finally{pending(false)}}}>{t("Save")}</button>
- <button type="button" className="btn-ghost" disabled={creating} onClick={()=>add("")}>{t("Cancel")}</button>
- {error&&<small role="alert">{error}</small>}</div>}
- </div></div>})}
- </div>
- <footer><small>{recording&&active?t("Stop")+"…":t("Review")+" · "+selections.reduce((n,c)=>n+c.items.length,0)+" "+t("payments")}</small>
- <button type="button" disabled={busy||recording||creating||!selections.length} onClick={()=>apply(selections,()=>{set({});search("")})}>{t(saved?"Save":"Apply")} ({selections.length})</button>
+ <footer><small>{recording&&active?t("Stop")+"…":t("Review")+" · "+selectedPayments+" "+t("payments")+(selections.length?" · "+selections.length+" merchant"+(selections.length===1?"":"s"):"")}</small>
+ <button type="button" disabled={busy||recording||creating||!selections.length} onClick={()=>apply(selections,()=>{set({});setExcluded({});setSkipped(new Set());setShowSkipped(false);search("");listen("");add("");rename("");report("")})}>{t(saved?"Save":"Apply")} ({selections.length})</button>
  </footer></div></details>
 }

@@ -154,12 +154,6 @@ export function QuickTour({
                 {t("tour.4t")}
                 <small>{t("setup.talk")}</small>
               </span>
-              <span className="tour-chips">
-                <span className="tour-chip">தமிழ்</span>
-                <span className="tour-chip">हिन्दी</span>
-                <span className="tour-chip">English</span>
-                <span className="tour-chip">+8</span>
-              </span>
             </div>
           ) : null}
         </div>

@@ -57,6 +57,7 @@ export function HelpSheet({
             className="btn-ghost btn-icon"
             aria-label={t("common.close")}
             onClick={onClose}
+            autoFocus
           >
             <X size={16} />
           </button>

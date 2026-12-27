@@ -2,7 +2,7 @@
 
 import { CalendarClock, Wallet } from "lucide-react";
 import { formatINR, type Row } from "./types";
-import { isExcludedCategory } from "../input";
+import { summarizeLedger } from "../finance";
 import type { TFn } from "../i18n";
 import {
   dailyIncomePaise,
@@ -28,13 +28,20 @@ export function DailyPlanCard({
   t: TFn;
 }) {
   if (!setup.onboarded) return null;
-  const spendRows = rows.filter(
-    (r) => r.direction !== "credit" && !isExcludedCategory(r.category),
-  );
   const limit = overallBudget > 0 ? overallBudget : 0;
   selectedMonth=todayISO.slice(0,7);
+  const monthEnd = `${selectedMonth}-${String(daysInMonth(selectedMonth)).padStart(2, "0")}`;
+  // Net consumption only: transfers, investments, cash withdrawals and card
+  // bill payments are excluded, and matched refunds reduce the total.
+  const monthlyNet = summarizeLedger(
+    rows,
+    [],
+    "all",
+    `${selectedMonth}-01`,
+    monthEnd,
+  );
   const plan = planForToday(
-    spendRows,
+    [{ date: todayISO, paise: monthlyNet.daily[todayISO] || 0 }],
     limit,
     selectedMonth,
     todayISO,

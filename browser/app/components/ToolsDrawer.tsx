@@ -1,4 +1,5 @@
 "use client";
+import {personal,lockVault} from "../vaultControl"
 
 import { useEffect, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
@@ -41,6 +42,9 @@ export type ToolsDrawerProps = {
   budgets: Record<string, number>;
   allCategories: string[];
   onSaveBudget: (key: string, paise: number) => Promise<void> | void;
+
+  // Learning / savings tools
+  learningPanel: React.ReactNode;
 
   // Review & Rules
   assistEnabled: boolean;
@@ -117,6 +121,7 @@ export function ToolsDrawer({
   budgets,
   allCategories,
   onSaveBudget,
+  learningPanel,
   assistEnabled,
   onToggleAssist,
   reviewCount, reviewPanel, ruleLabel,
@@ -185,6 +190,7 @@ export function ToolsDrawer({
     ["setup", t("setup.tab")],
     ["accounts", t("ui.accounts")],
     ["budgets", t("ui.budgets")],
+    ["learning", t("ui.learning")],
     ["review", `${t("ui.rules")}${reviewCount ? ` (${reviewCount})` : ""}`],
     ["alerts", `${t("ui.alerts")} (${alerts.length})`],
     ["trash", `${t("ui.trash")} (${trash.length})`],
@@ -376,6 +382,16 @@ export function ToolsDrawer({
                   </div>
                 ))}
               </div>
+            </div>
+          ) : null}
+
+          {toolTab === "learning" ? (
+            <div
+              className="tools-section"
+              role="tabpanel"
+              aria-label={t("ui.learning")}
+            >
+              {learningPanel}
             </div>
           ) : null}
 
@@ -732,7 +748,7 @@ export function ToolsDrawer({
               role="tabpanel"
               aria-label="Security and Backup"
             >
-              {!lockEnabled ? (
+              {personal()? <div className="tools-card stack"><b>Personal Vault · This browser only</b><p>Changes save automatically. Export a separate encrypted ledger backup before clearing this browser. Keep the backup passphrase somewhere safe. Upcoming bill reminders and display preferences are device-only.</p><button onClick={lockVault}>Lock now</button></div> : !lockEnabled ? (
                 <div className="tools-card inline-row">
                   <input
                     type="password"

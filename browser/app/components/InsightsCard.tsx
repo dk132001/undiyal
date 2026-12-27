@@ -53,7 +53,7 @@ export function InsightsCard({
               insightMode === "sarvam" ? "badge insights-ai-badge" : "badge"
             }
           >
-            {insightMode === "sarvam" ? "Sarvam 105B" : "Offline"}
+            {insightMode === "sarvam" ? "AI-assisted" : "Offline"}
           </span>
         </div>
         {insightsData.uncategorizedCount > 0 ? (
@@ -75,12 +75,13 @@ export function InsightsCard({
         <div
           className="card-sub stack"
           role="region"
-          aria-label="Sarvam 105B Consent Preview"
+          aria-label="AI categorization preview"
         >
-          <b>Sarvam 105B Consent Preview (Saved Unresolved Rows)</b>
+          <b>AI categorization preview (saved unresolved rows)</b>
           <small>
-            Only deduplicated, non-personal merchant hints will be sent. Uncheck
-            any to exclude.
+            Review the non-personal merchant hints below. Only checked hints
+            will be sent to Sarvam AI for category suggestions. Uncheck any to
+            exclude.
             {aiCatPreview.skippedUnsafeCount > 0
               ? ` ${aiCatPreview.skippedUnsafeCount} generic/unsafe row(s) excluded locally.`
               : ""}
@@ -113,7 +114,7 @@ export function InsightsCard({
               disabled={busy || allCandidatesUnchecked}
               onClick={onSendAiCategorize}
             >
-              Send to Sarvam 105B
+              Send selected hints to Sarvam AI
             </button>
             <button
               type="button"
@@ -181,8 +182,9 @@ export function InsightsCard({
             onChange={(e) => onInsightConsentChange(e.target.checked)}
           />
           <span>
-            Share standard category percentages, coverage, unresolved count and period trend (no amounts, dates, or
-            merchants) to Sarvam 105B
+            Share standard category percentages, coverage, unresolved count and
+            period trend (no amounts, dates, or merchants) with Sarvam AI to
+            generate this explanation.
           </span>
         </label>
         <div

@@ -1,5 +1,5 @@
 async function assist(path, bytes, key) {
-  if (!key) throw Error("Set an optional Sarvam API key for this tab first.");
+  if (!key) throw Error(self.hostedAI ? "Enable Sarvam AI at the top of the page first." : "Set an optional Sarvam API key for this tab first.");
   const headers = { "api-subscription-key": key };
   let endpoint, body;
   if (path === "dictate") {
@@ -50,7 +50,7 @@ async function assist(path, bytes, key) {
         path +
         " returned " +
         res.status +
-        ". Check key, model access and credits.",
+        (self.hostedAI ? ". Try again later or use local tools." : ". Check key, model access and credits."),
     );
   const out = await res.json();
   if (path === "prism") {

@@ -17,6 +17,7 @@ export type ExpenseRow = {
   needsReview?: boolean;
   matchedRefundTo?: string;
   matchedAlertId?: string;
+  meaning?: string;
 };
 
 export type AccountInfo = {
@@ -318,7 +319,29 @@ export function findDuplicates(
 
 const EXCLUDED_CATS = new Set([
   "credit bill",
+  "credit card bill",
+  "credit card payment",
+  "card bill",
+  "card settlement",
+  "credit card settlement",
   "self transfer",
+  "transfer",
+  "own account transfer",
+  "internal transfer",
+  "investments",
+  "investment",
+  "sip",
+  "mutual fund",
+  "stocks",
+  "equity",
+  "ppf",
+  "nps",
+  "fixed deposit",
+  "recurring deposit",
+  "cash",
+  "cash withdrawal",
+  "atm",
+  "atm withdrawal",
   "currency exchange",
 ]);
 

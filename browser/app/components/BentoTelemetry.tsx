@@ -3,7 +3,8 @@
 import { useState, useMemo } from "react";
 import { Check, Plus, Flame, TrendingUp, CalendarClock } from "lucide-react";
 import { formatINR, type Row, type SummaryResult } from "./types";
-import { isExcludedCategory } from "../input";
+import { isConsumptionRow } from "../finance";
+import type { TFn } from "../i18n";
 
 export type UpcomingBill = {
   id: string;
@@ -33,15 +34,17 @@ export function HeroBentoRow({
   selectedMonth: string;
   todayISO: string;
 }) {
-  const scope = rows.filter(r=>r.date.startsWith(selectedMonth));
-  const incoming = summary.totalCreditsPaise;
-  const outgoing = summary.grossDebitsPaise;
-  const net = incoming - outgoing;
-  const credits = scope.filter(r=>r.direction==="credit").length;
+  const confirmedSpending = summary.netSpendPaise;
+  const moneyOut = summary.cashOutflowPaise ?? summary.grossDebitsPaise;
+  const moneyIn = summary.totalCreditsPaise;
+  const needsReview =
+    (summary.uncertainRefundIds?.length || 0) +
+    (summary.unmatchedSettlementIds?.length || 0) +
+    (summary.unmatchedTransferIds?.length || 0);
   const cards = [
-    {label:"Money out", amount:outgoing, note:(scope.length-credits)+" withdrawals", color:"var(--text-primary)"},
-    {label:"Money in",amount:incoming,note:credits+" deposits",color:"var(--accent-emerald)"},
-    {label:"Net cash flow",amount:net,note:"Deposits minus withdrawals",color:"var(--text-primary)"}
+    {label:"Confirmed spending", amount:confirmedSpending, note:"purchases minus matched refunds", color:"var(--text-primary)"},
+    {label:"Money out", amount:moneyOut, note:"all withdrawals", color:"var(--text-primary)"},
+    {label:"Money in", amount:moneyIn, note:"deposits/credits", color:"var(--accent-emerald)"},
   ];
   return <div className="bento-grid-12">
     {cards.map(c=><div key={c.label} className="bento-card col-4" style={{minWidth:0,display:"grid",gap:10,alignContent:"center"}}>
@@ -50,6 +53,16 @@ export function HeroBentoRow({
       <div className="hero-sub">{c.note}</div>
     </div>)}
     {overallBudget>0 && <div style={{gridColumn:"1 / -1"}}>Budget remaining · {formatINR(overallBudget-summary.netSpendPaise)}</div>}
+    {summary.excludedDebitsPaise > 0 ? (
+      <p className="hero-sub" style={{ gridColumn: "1 / -1", margin: 0 }}>
+        Money out includes {formatINR(summary.excludedDebitsPaise)} in transfers, cash withdrawals, investments and card bill payments — not spending.
+      </p>
+    ) : null}
+    {needsReview > 0 ? (
+      <p className="hero-sub" style={{ gridColumn: "1 / -1", margin: 0 }}>
+        {needsReview} payment(s) need review before confirmed spending changes.
+      </p>
+    ) : null}
   </div>;
 }
 
@@ -57,10 +70,12 @@ export function DailyBurnChart({
   rows,
   selectedMonth,
   dailyLimitPaise,
+  dailyNet,
 }: {
   rows: Row[];
   selectedMonth: string;
   dailyLimitPaise: number;
+  dailyNet?: Record<string, number>;
 }) {
   const [chartMode, setChartMode] = useState<"bar" | "area">("bar");
   const [hoverDay, setHoverDay] = useState<{
@@ -71,23 +86,29 @@ export function DailyBurnChart({
   const totalDays = daysInMonth(selectedMonth);
   const days = useMemo(() => {
     const map = new Map<number, number>();
-    for (const r of rows) {
-      if (
-        r.direction === "credit" ||
-        isExcludedCategory(r.category) ||
-        !r.date.startsWith(selectedMonth)
-      )
-        continue;
-      const d = Number(r.date.slice(8, 10));
-      if (d >= 1 && d <= totalDays) {
-        map.set(d, (map.get(d) || 0) + r.paise);
+    if (dailyNet) {
+      for (let d = 1; d <= totalDays; d++) {
+        const key = `${selectedMonth}-${String(d).padStart(2, "0")}`;
+        const value = dailyNet[key];
+        if (typeof value === "number" && Number.isFinite(value)) {
+          map.set(d, value);
+        }
+      }
+    } else {
+      for (const r of rows) {
+        if (!isConsumptionRow(r) || !r.date.startsWith(selectedMonth)) continue;
+        const d = Number(r.date.slice(8, 10));
+        if (d >= 1 && d <= totalDays) {
+          map.set(d, (map.get(d) || 0) + r.paise);
+        }
       }
     }
     return Array.from({ length: totalDays }, (_, i) => ({
       day: i + 1,
-      paise: map.get(i + 1) || 0,
+      // Net consumption can dip below zero on refund-heavy days; show no bar.
+      paise: Math.max(0, map.get(i + 1) || 0),
     }));
-  }, [rows, selectedMonth, totalDays]);
+  }, [rows, selectedMonth, totalDays, dailyNet]);
 
   const maxVal = Math.max(
     dailyLimitPaise * 1.2,
@@ -114,7 +135,7 @@ export function DailyBurnChart({
         <div>
           <h3 className="bento-card-title">Daily Spending</h3>
           <small style={{ color: "var(--ink-muted)" }}>
-            {dailyLimitPaise ? "Daily budget · "+formatINR(dailyLimitPaise) : "Withdrawals by day"}
+            {dailyLimitPaise ? "Daily budget · "+formatINR(dailyLimitPaise) : "Confirmed spending by day"}
           </small>
         </div>
         <div className="inline-row">
@@ -310,10 +331,14 @@ export function UpcomingBillsCard({
   bills,
   onMarkPaid,
   onAddBill,
+  className,
+  t,
 }: {
   bills: UpcomingBill[];
   onMarkPaid: (bill: UpcomingBill) => void;
   onAddBill: (title: string, paise: number, dueDate: string) => void;
+  className?: string;
+  t: TFn;
 }) {
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
@@ -325,27 +350,30 @@ export function UpcomingBillsCard({
     .reduce((n, b) => n + b.paise, 0);
 
   return (
-    <div className="bento-card col-4">
+    <div className={`bento-card ${className ?? "col-4"}`}>
       <div className="bento-card-header">
         <div>
-          <h3 className="bento-card-title">Upcoming Recurring</h3>
+          <h3 className="bento-card-title">{t("upcoming.title")}</h3>
           <small className="tabular-amount" style={{ color: "var(--ink-muted)" }}>
-            Due next 7d: {formatINR(unpaidTotal)}
+            {t("upcoming.unpaid", { amount: formatINR(unpaidTotal) })}
           </small>
         </div>
         <button
           type="button"
           className="btn-ghost btn-sm"
+          aria-label={adding ? t("upcoming.closeForm") : t("upcoming.addAria")}
+          aria-expanded={adding}
           onClick={() => setAdding((v) => !v)}
         >
-          <Plus size={14} /> Bill
+          <Plus size={14} aria-hidden="true" /> {t("upcoming.add")}
         </button>
       </div>
 
       {adding ? (
         <div className="card-sub stack" style={{ marginBottom: 10 }}>
           <input
-            placeholder="Title (e.g. Broadband)"
+            placeholder={t("upcoming.titlePlaceholder")}
+            aria-label={t("upcoming.titleLabel")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
@@ -353,18 +381,21 @@ export function UpcomingBillsCard({
             <input
               type="number"
               inputMode="decimal"
-              placeholder="Amount ₹"
+              placeholder={t("upcoming.amountPlaceholder")}
+              aria-label={t("upcoming.amountLabel")}
               value={amt}
               onChange={(e) => setAmt(e.target.value)}
             />
             <input
               type="date"
+              aria-label={t("upcoming.dueLabel")}
               value={due}
               onChange={(e) => setDue(e.target.value)}
             />
           </div>
           <button
             type="button"
+            aria-label={t("upcoming.addSubmit")}
             disabled={!title.trim() || Number(amt) <= 0}
             onClick={() => {
               onAddBill(title.trim(), Math.round(Number(amt) * 100), due);
@@ -373,13 +404,13 @@ export function UpcomingBillsCard({
               setAdding(false);
             }}
           >
-            Add recurring bill
+            {t("upcoming.addSubmit")}
           </button>
         </div>
       ) : null}
 
       {bills.length === 0 ? (
-        <p className="hero-sub">No upcoming bills scheduled.</p>
+        <p className="hero-sub">{t("upcoming.empty")}</p>
       ) : (
         <div className="stack" style={{ gap: 2 }}>
           {bills.map((b) => (
@@ -409,7 +440,7 @@ export function UpcomingBillsCard({
                   disabled={Boolean(b.paid)}
                   onClick={() => onMarkPaid(b)}
                 >
-                  <Check size={13} /> {b.paid ? "Paid" : "Mark Paid"}
+                  <Check size={13} /> {b.paid ? t("upcoming.paid") : t("upcoming.markPaid")}
                 </button>
               </div>
             </div>

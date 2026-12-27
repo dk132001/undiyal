@@ -1,18 +1,20 @@
 # Undiyal (உண்டியல்)
 
-**[Try the live app without an account, API key or bank statement](https://dk132001.github.io/undiyal/?try=1)** · [Watch the Tamil demo](https://dk132001.github.io/undiyal/walkthrough.html)
+[Open Undiyal](https://undiyal-two.vercel.app/undiyal/) · [Explore 21 fictional payments](https://undiyal-two.vercel.app/undiyal/?try=1) · [Watch the recorded Tamil walkthrough](https://dk132001.github.io/undiyal/walkthrough.html)
 
-[Browser edition source and instructions](browser/README.md) · Prism, Mayura, Dictate and the local affordability checker.
+## Browser edition
 
-Open the 21 fictional payments, replay the recorded Tamil example or pick a category, then press Save and open Insights. The total is ₹2,415. You can change categories and explore the budget. The replay uses a previously transcribed phrase. Live Sarvam requests require your own temporary key.
+Choose a private session to try Undiyal without saving history, or create an encrypted vault in this browser profile. No account required. Export a separate backup before clearing site data. The vault has no passphrase recovery.
 
-[Start blank](https://dk132001.github.io/undiyal/) for your own session. The Pages build runs Go in a browser worker. Reloading discards changes. Downloads you choose to save remain on disk. The local development version below uses a separate disk ledger.
+- Try **Add an expense → Text** and enter “I spent fifty rupees on tea today.” Check the ₹50 preview before saving. Common single English purchases are parsed locally.
+- **Voice** offers examples in English and ten Indian languages. Enable Sarvam for the tab, record, then stop and review. The example picker changes the suggested wording. Speech detection is automatic. The full interface has six languages.
+- Review payments by merchant, correct categories and plan spending until payday. Planned income never creates a bank credit.
+- Optional AI sends selected text, speech, hints or summaries through the server to Sarvam. Saaras transcribes recordings, 105B extracts expenses and explains spending, Bulbul reads answers, Prism suggests categories, Dictate produces editable notes and Mayura translates guidance. Limits apply.
 
-**The 20-second pause between craving and UPI.** A local-first, voice-enabled money coach for India, built with Sarvam AI.
+[Browser source and build steps](browser/README.md)
 
-Undiyal turns a bank statement — CSV, Excel or text PDF — into a clean ledger, a monthly review, and a concrete savings plan. Tap **Talk to Undiyal**, ask a question in English or any of 10 Indian languages, and it hears you, works out the answer from your local ledger, and speaks it back with the exact rupee figures on screen. Your files and ledger stay on your machine; Sarvam AI is called only when you ask for it, with explicit consent.
+## Earlier desktop edition
 
-Built for the **Sarvam Year-End Hackathon** (Save More Money track).
 
 ## The flow
 

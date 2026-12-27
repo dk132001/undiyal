@@ -80,17 +80,19 @@ export function TrendsPanel({
 
       <div className="insights-summary inline-row">
         <small>
-          Net Spend:{" "}
+          Confirmed spending (Net Spend):{" "}
           <b className="tabular-amount">{formatINR(summary.netSpendPaise)}</b>
         </small>
         <small>
-          Gross Debits:{" "}
+          Money out (all debits):{" "}
           <b className="tabular-amount">
-            {formatINR(summary.grossDebitsPaise)}
+            {formatINR(
+              summary.cashOutflowPaise ?? summary.grossDebitsPaise,
+            )}
           </b>
         </small>
         <small>
-          Refunds:{" "}
+          Matched refunds:{" "}
           <b className="tabular-amount">{formatINR(summary.refundsPaise)}</b>
         </small>
         {overallBudget > 0 ? (
@@ -103,7 +105,7 @@ export function TrendsPanel({
 
       <div className="trends-grid">
         <div className="trends-card stack">
-          <b>Monthly spending</b>
+          <b>Monthly confirmed spending</b>
           {monthlyTotals.length === 0 ? (
             <p className="tools-empty">No spending in filtered range.</p>
           ) : (
@@ -131,7 +133,7 @@ export function TrendsPanel({
         </div>
 
         <div className="trends-card stack">
-          <b>Category breakdown</b>
+          <b>Confirmed spending by category</b>
           {categoryTotals.length === 0 ? (
             <p className="tools-empty">No category data in filtered range.</p>
           ) : (

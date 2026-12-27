@@ -731,14 +731,13 @@ export const VoiceCoach = forwardRef<VoiceCoachHandle, VoiceCoachProps>(
           </button>
         </form>
         <small className="voicePrivacy">
-          Speak sends audio to Sarvam <code>saaras:v4</code>. Prompt chips and Ask
-          send your question to <code>sarvam-105b</code>; Undiyal computes the
-          answer locally from your ledger. For Hindi, Bengali, Telugu, Gujarati,
-          Kannada, Malayalam, Marathi, Punjabi and Odia, the computed English
-          answer (including amounts) is translated by <code>sarvam-105b</code>.
-          One-tap voice, prompt chips and Listen/Replay send the displayed answer,
-          including amounts, to <code>bulbul:v3</code> for speech. No answer is
-          stored.
+          Speak sends audio to Sarvam AI for speech recognition. Prompt chips and
+          Ask send your question to Sarvam AI; Undiyal computes the answer
+          locally from your ledger. For answers in languages other than English
+          and Tamil, the computed English answer (including amounts) is
+          translated by Sarvam AI. One-tap voice, prompt chips and Listen/Replay
+          send the displayed answer, including amounts, to Sarvam AI for speech.
+          No answer is stored.
         </small>
       </section>
     );

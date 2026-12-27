@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -42,6 +42,8 @@ export type SetupPayload = Setup & {
   accounts: SetupAccount[];
 };
 
+export type OnboardingAction = "tour" | "import" | "manual" | "skip";
+
 type Kind = "bank" | "cash" | "wallet";
 type MoneyRow = { selected: boolean; name: string; balance: string };
 
@@ -54,10 +56,16 @@ const EMPTY_MONEY: Record<Kind, MoneyRow> = {
 export function Onboarding({
   initial,
   onComplete,
+  onExample,
 }: {
   initial: Setup;
-  onComplete: (payload: SetupPayload) => Promise<void>;
+  onComplete: (payload: SetupPayload, action: OnboardingAction) => Promise<void>;
+  onExample: (prefs?: {
+    language: UiLang;
+    talkLang: TalkLang;
+  }) => Promise<void> | void;
 }) {
+  const [view, setView] = useState<"welcome" | "wizard">("welcome");
   const [step, setStep] = useState(0);
   const [language, setLanguage] = useState<UiLang>(initial.language);
   const [talkLang, setTalkLang] = useState<TalkLang>(initial.talkLang);
@@ -72,7 +80,13 @@ export function Onboarding({
   const [useBudget, setUseBudget] = useState(false);
   const [method, setMethod] = useState<AddMethod>(initial.addMethod || "tour");
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState<OnboardingAction | "example" | "">("");
+  const saving = pending !== "";
+  const importRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (view === "welcome") importRef.current?.focus();
+  }, [view]);
 
   const total = 4;
   const amountPaise = rupeesToPaise(amount);
@@ -86,7 +100,7 @@ export function Onboarding({
   const suggested = suggestedBudgetPaise(monthly);
   const perDay = dailyIncomePaise(
     { incomeCycle: cycle, incomePaise: amountPaise, payDays: validDays },
-    new Date().toISOString().slice(0,7),
+    new Date().toISOString().slice(0, 7),
   );
   const selectedKinds = (["bank", "cash", "wallet"] as Kind[]).filter(
     (k) => money[k].selected,
@@ -110,6 +124,56 @@ export function Onboarding({
       [kind]: { ...old[kind], selected: !old[kind].selected },
     }));
     setError("");
+  }
+
+  function welcomePayload(addMethod: AddMethod): SetupPayload {
+    const payDaysValid =
+      Number.isInteger(initial.payDays) && initial.payDays >= 1 && initial.payDays <= 31
+        ? initial.payDays
+        : 30;
+    return {
+      onboarded: true,
+      language,
+      talkLang,
+      incomeCycle: initial.incomeCycle,
+      incomePaise: initial.incomePaise,
+      payDays: payDaysValid,
+      addMethod,
+      tourDone: false,
+      applyBudget: false,
+      budgetPaise: 0,
+      replaceAccounts: false,
+      accounts: [],
+    };
+  }
+
+  async function runWelcome(action: Exclude<OnboardingAction, "tour">) {
+    if (saving) return;
+    setPending(action);
+    setError("");
+    try {
+      const addMethod: AddMethod =
+        action === "import" || action === "manual"
+          ? action
+          : initial.addMethod || "tour";
+      await onComplete(welcomePayload(addMethod), action);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save setup.");
+      setPending("");
+    }
+  }
+
+  async function tryExample() {
+    if (saving) return;
+    setPending("example");
+    setError("");
+    try {
+      await onExample({ language, talkLang });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load the example.");
+    } finally {
+      setPending("");
+    }
   }
 
   function validateStep(): string {
@@ -145,7 +209,7 @@ export function Onboarding({
       setError(msg);
       return;
     }
-    setSaving(true);
+    setPending("tour");
     setError("");
     try {
       const accountsPayload: SetupAccount[] = skippedMoney
@@ -158,36 +222,146 @@ export function Onboarding({
               openingPaise: bal ? Math.round(Number(bal) * 100) : 0,
             };
           });
-      await onComplete({
-        onboarded: true,
-        language,
-        talkLang,
-        incomeCycle: cycle,
-        incomePaise: amountPaise,
-        payDays: validDays,
-        addMethod: method,
-        tourDone: false,
-        applyBudget: useBudget && suggested > 0 && amountPaise > 0,
-        budgetPaise: suggested,
-        replaceAccounts: accountsPayload.length > 0,
-        accounts: accountsPayload,
-      });
+      await onComplete(
+        {
+          onboarded: true,
+          language,
+          talkLang,
+          incomeCycle: cycle,
+          incomePaise: amountPaise,
+          payDays: validDays,
+          addMethod: method,
+          tourDone: false,
+          applyBudget: useBudget && suggested > 0 && amountPaise > 0,
+          budgetPaise: suggested,
+          replaceAccounts: accountsPayload.length > 0,
+          accounts: accountsPayload,
+        },
+        "tour",
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save setup.");
-      setSaving(false);
+      setPending("");
     }
+  }
+
+  if (view === "welcome") {
+    return (
+      <main className="onboard-shell">
+        <section className="onboard-card onboard-welcome" aria-labelledby="onboard-title">
+          <div className="onboard-meta">
+            <span className="badge">
+              <ShieldCheck size={13} aria-hidden="true" /> {t("onboard.private")}
+            </span>
+          </div>
+          <div className="onboard-step-body">
+            <h1 id="onboard-title" className="onboard-title">
+              {t("onboard.welcomeTitle")}
+            </h1>
+            <p className="hero-sub">{t("onboard.welcomeSub")}</p>
+            <div className="onboard-lead-actions">
+              <button
+                ref={importRef}
+                type="button"
+                onClick={() => void runWelcome("import")}
+                disabled={saving}
+              >
+                <Upload size={16} aria-hidden="true" />{" "}
+                {pending === "import" ? t("onboard.saving") : t("onboard.importCta")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runWelcome("manual")}
+                disabled={saving}
+              >
+                <Banknote size={16} aria-hidden="true" />{" "}
+                {pending === "manual" ? t("onboard.saving") : t("onboard.addCta")}
+              </button>
+              <div className="onboard-example">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => void tryExample()}
+                  disabled={saving}
+                >
+                  <Compass size={16} aria-hidden="true" />{" "}
+                  {pending === "example" ? t("onboard.saving") : t("onboard.exampleCta")}
+                </button>
+                <p className="onboard-hint">{t("onboard.exampleHint")}</p>
+              </div>
+              <button
+                type="button"
+                className="btn-ghost onboard-skip"
+                onClick={() => void runWelcome("skip")}
+                disabled={saving}
+              >
+                {pending === "skip" ? t("onboard.saving") : t("onboard.skip")}
+              </button>
+            </div>
+            <p className="onboard-note">
+              <ShieldCheck size={15} aria-hidden="true" /> {t("onboard.privateNote")}
+            </p>
+          </div>
+
+          {error ? (
+            <div className="badge badge-err" role="alert">
+              {error}
+            </div>
+          ) : null}
+
+          <div className="onboard-welcome-footer">
+            <label className="onboard-lang-select">
+              <span>{t("onboard.languageLabel")}</span>
+              <select
+                value={language}
+                disabled={saving}
+                onChange={(e) => {
+                  const nextLang = e.target.value as UiLang;
+                  setLanguage(nextLang);
+                  setTalkLang(nextLang);
+                  setError("");
+                }}
+              >
+                {UI_LANGS.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label} · {l.english}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="onboard-personalize">
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  setError("");
+                  setStep(0);
+                  setView("wizard");
+                }}
+                disabled={saving}
+              >
+                {t("onboard.personalize")}
+              </button>
+              <p className="onboard-hint">{t("onboard.personalizeHint")}</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
   }
 
   return (
     <main className="onboard-shell">
       <section className="onboard-card" aria-labelledby="onboard-title">
-        <a href="/undiyal/?try=1" style={{display:"block",marginBottom:18,padding:14,textAlign:"center",fontWeight:700,color:"white",background:"#10624f",borderRadius:12}}>Try Undiyal with fictional payments · No API key required →</a><div className="onboard-progress" aria-hidden="true">
+        <div className="onboard-progress" aria-hidden="true">
           {Array.from({ length: total }, (_, i) => (
             <span key={i} className={i <= step ? "is-on" : ""} />
           ))}
         </div>
         <div className="onboard-meta">
-          <span className="badge">{t("onboard.kicker")}</span>
+          <span className="badge">
+            <ShieldCheck size={13} aria-hidden="true" /> {t("onboard.private")}
+          </span>
           <span className="onboard-step mono">{t("common.step", { n: step + 1, total })}</span>
         </div>
 
@@ -206,6 +380,7 @@ export function Onboarding({
                   type="button"
                   className="onboard-choice"
                   aria-pressed={language === l.code && talkLang === l.code}
+                  disabled={saving}
                   onClick={() => {
                     setLanguage(l.code);
                     setTalkLang(l.code);
@@ -216,8 +391,8 @@ export function Onboarding({
                 </button>
               ))}
             </div>
-            <div className="onboard-extra">
-              <strong>{t("onboard.langExtra")}</strong>
+            <details className="onboard-extra">
+              <summary>{t("onboard.moreVoiceLangs")}</summary>
               <p className="onboard-hint">{t("onboard.langExtraSub")}</p>
               <div className="inline-row" role="group" aria-label={t("onboard.langExtra")}>
                 {EXTRA_TALK_LANGS.map((l) => (
@@ -226,6 +401,7 @@ export function Onboarding({
                     type="button"
                     className="btn-pill"
                     aria-pressed={talkLang === l.code}
+                    disabled={saving}
                     onClick={() => setTalkLang(l.code)}
                   >
                     {l.label}
@@ -237,7 +413,7 @@ export function Onboarding({
                   {`${TALK_LANG_LABELS[talkLang]} · Talk to Undiyal`}
                 </small>
               ) : null}
-            </div>
+            </details>
             <p className="onboard-note">
               <ShieldCheck size={15} aria-hidden="true" /> {t("onboard.emptyLedger")}
             </p>
@@ -261,6 +437,7 @@ export function Onboarding({
                       type="button"
                       className="onboard-money-head"
                       aria-pressed={row.selected}
+                      disabled={saving}
                       onClick={() => toggleKind(k)}
                     >
                       <span className="onboard-money-icon">
@@ -284,6 +461,7 @@ export function Onboarding({
                           <span>{t("onboard.accountName")}</span>
                           <input
                             value={row.name}
+                            disabled={saving}
                             placeholder={
                               k === "bank"
                                 ? "e.g. HDFC Bank"
@@ -307,6 +485,7 @@ export function Onboarding({
                             min="0"
                             step="0.01"
                             value={row.balance}
+                            disabled={saving}
                             placeholder={t("onboard.balancePlaceholder")}
                             onChange={(e) =>
                               setMoney((old) => ({
@@ -326,6 +505,7 @@ export function Onboarding({
               type="button"
               className="btn-ghost btn-sm"
               aria-pressed={skippedMoney}
+              disabled={saving}
               onClick={() => {
                 setSkippedMoney(true);
                 setMoney(EMPTY_MONEY);
@@ -349,6 +529,7 @@ export function Onboarding({
                   type="button"
                   className="btn-pill"
                   aria-pressed={cycle === c}
+                  disabled={saving}
                   onClick={() => setCycle(c)}
                 >
                   {c === "daily" ? t("onboard.daily") : t("onboard.monthly")}
@@ -363,11 +544,8 @@ export function Onboarding({
                     : t("onboard.monthlySalary")}
                 </span>
                 <input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={amount}
+                  type="text" inputMode="decimal" value={amount}
+                  disabled={saving}
                   placeholder={t("onboard.salaryPlaceholder")}
                   onChange={(e) => {
                     setAmount(e.target.value);
@@ -384,6 +562,7 @@ export function Onboarding({
                   max="31"
                   step="1"
                   value={payDays}
+                  disabled={saving}
                   onChange={(e) => {
                     setPayDays(e.target.value);
                     setError("");
@@ -420,6 +599,7 @@ export function Onboarding({
                   <input
                     type="checkbox"
                     checked={useBudget}
+                    disabled={saving}
                     onChange={(e) => setUseBudget(e.target.checked)}
                   />
                   {t("onboard.useBudget")}
@@ -448,6 +628,7 @@ export function Onboarding({
                   type="button"
                   className="onboard-method"
                   aria-pressed={method === value}
+                  disabled={saving}
                   onClick={() => setMethod(value)}
                 >
                   <span className="onboard-money-icon">
@@ -489,15 +670,35 @@ export function Onboarding({
               <ArrowLeft size={15} /> {t("common.back")}
             </button>
           ) : (
-            <span />
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                setError("");
+                setStep(0);
+                setView("welcome");
+              }}
+              disabled={saving}
+            >
+              <ArrowLeft size={15} /> {t("onboard.backToStart")}
+            </button>
           )}
+          <button
+            type="button"
+            className="btn-ghost onboard-skip"
+            onClick={() => void runWelcome("skip")}
+            disabled={saving}
+          >
+            {pending === "skip" ? t("onboard.saving") : t("onboard.skip")}
+          </button>
           {step < total - 1 ? (
-            <button type="button" onClick={next}>
+            <button type="button" onClick={next} disabled={saving}>
               {t("common.next")} <ArrowRight size={15} />
             </button>
           ) : (
             <button type="button" onClick={() => void finish()} disabled={saving}>
-              <Check size={15} /> {saving ? t("onboard.saving") : t("onboard.finish")}
+              <Check size={15} />{" "}
+              {pending === "tour" ? t("onboard.saving") : t("onboard.finish")}
             </button>
           )}
         </div>

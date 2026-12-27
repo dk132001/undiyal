@@ -63,7 +63,7 @@ const en = {
   "nav.nextMonth": "Next month",
   "nav.sections": "Sections",
   "nav.accountFilters": "Account filters",
-  "onboard.kicker": "Sarvam Year-End Hackathon · Save More Money",
+  "onboard.kicker": "Private by default",
   "onboard.title": "Set up your money in 30 seconds",
   "onboard.sub":
     "A few questions so Undiyal fits how you earn and spend. Nothing is pre-filled and nothing leaves this device unless you ask.",
@@ -122,16 +122,16 @@ const en = {
   "empty.kicker": "Your ledger is empty",
   "empty.title": "Start with your first real entry",
   "empty.sub":
-    "Nothing is pre-filled. Import a statement, add one expense, or take the quick tour to see how Undiyal works.",
+    "Nothing is pre-filled. Import a statement, add one expense, or try the fictional example.",
   "empty.importCta": "Import statement",
   "empty.addCta": "Add an expense",
   "empty.tourCta": "Take the 30-second tour",
   "empty.setupCta": "Personal setup",
   "empty.tipHeading": "Good to know",
   "empty.tip1":
-    "Statements are parsed on this device. Saved rows stay in this tab until reload.",
+    "Statements are parsed on this device. Nothing is saved after reload unless you create a Personal Vault.",
   "empty.tip2":
-    "Sarvam AI runs only when you ask: Saaras for speech, sarvam-105b for Ask and translation, Bulbul for voice replies.",
+    "AI runs only when you tap and ask. Parsing, totals and insights stay on this device.",
   "empty.tip3":
     "Balance check: verified appears only when the statement running balance matches every row.",
   "empty.checklistTitle": "Your setup",
@@ -172,7 +172,7 @@ const en = {
     "Review shows Balance check: verified when every row reconciles with the statement.",
   "help.3t": "AI only on tap",
   "help.3b":
-    "Parsing and insights are local. Saaras, sarvam-105b and Bulbul run only when you ask.",
+    "Parsing and insights run on this device. Speech, explanations and translations use Sarvam AI only when you tap.",
   "help.4t": "Reset anytime",
   "help.4b":
     "Tools → Personal setup can reset everything and run this setup again.",
@@ -216,6 +216,95 @@ const en = {
   "setup.resetConfirm":
     "Reset everything? All transactions, budgets, accounts, rules and setup will be erased. This cannot be undone.",
   "setup.resetDone": "All data reset. Starting setup again.",
+  "home.title": "This month at a glance",
+  "home.confirmed": "Confirmed spending",
+  "home.confirmedNote": "Purchases minus matched refunds",
+  "home.leftBudget": "Left in monthly limit",
+  "home.overBudget": "Over monthly limit",
+  "home.noBudget": "No monthly limit yet",
+  "home.setLimit": "Set limit",
+  "home.todayLimit": "Today's limit",
+  "home.spentToday": "Spent today",
+  "home.leftToday": "Left today",
+  "home.overToday": "Over today",
+  "home.moneyOut": "Money out",
+  "home.moneyIn": "Money in",
+  "home.excludedNote":
+    "Money out includes {amount} in transfers, cash withdrawals, investments and card bill payments - not spending.",
+  "home.reviewPayments": "Review {n} payment(s)",
+  "home.viewTransactions": "View transactions",
+  "home.viewInsights": "See insights & ways to save",
+  "home.howItAdds": "How this adds up",
+  "home.grossDebits": "All withdrawals",
+  "home.matchedRefunds": "Matched refunds",
+  "home.excluded": "Not counted as spending",
+  "home.insight": "One thing to act on",
+  "home.reviewTitle": "{n} payment(s) need a category",
+  "home.reviewBody":
+    "Confirm these payments so your spending total is complete.",
+  "home.reviewAction": "Review payments",
+  "home.overBudgetTitle": "You are over your limit",
+  "home.overBudgetBody":
+    "You are {amount} over your monthly limit. Pause flexible spending or adjust the limit in Tools.",
+  "home.adjustBudget": "Adjust limit",
+  "home.budgetLeftTitle": "{amount} left this month",
+  "home.budgetLeftBody":
+    "That is about {perDay} per remaining day. Check your top categories before your next purchase.",
+  "home.insightAction": "See insights",
+  "home.topCategoryTitle": "{category} is your top category",
+  "home.topCategoryBody":
+    "{category} is {amount} ({percent}% of spending). Open it to see which payments add up.",
+  "home.topCategoryAction": "View {category}",
+  "home.setLimitTitle": "Set a monthly spending limit",
+  "home.setLimitBody":
+    "Add a limit to see what is safe to spend each day.",
+  "home.addTitle": "Add your first spending",
+  "home.addBody":
+    "Import a statement or add an expense to unlock insights.",
+  "onboard.private": "Private by default",
+  "onboard.welcomeTitle": "Start with your money",
+  "onboard.welcomeSub":
+    "Import a statement, add an expense, or try a fictional example. Setup is optional.",
+  "onboard.importCta": "Import statement",
+  "onboard.addCta": "Add an expense",
+  "onboard.exampleCta": "Try fictional example",
+  "onboard.exampleHint":
+    "Optional: loads 21 fictional payments so you can look around. No real data.",
+  "onboard.skip": "Skip setup for now",
+  "onboard.personalize": "Personalize income, accounts & language",
+  "onboard.personalizeHint":
+    "Optional. You can change these later in Tools.",
+  "onboard.backToStart": "Back to start",
+  "onboard.languageLabel": "App language",
+  "onboard.moreVoiceLangs": "More languages for voice answers",
+  "onboard.privateNote":
+    "Nothing is pre-filled. Your ledger stays on this device.",
+  "empty.exampleCta": "Try fictional example",
+  "empty.exampleNote":
+    "Fictional data only. No real details are used.",
+  "empty.privacy":
+    "Parsed on this device. Nothing is saved after reload unless you create a Personal Vault.",
+  "example.badge": "Fictional example",
+  "example.title": "One shop, 21 payments",
+  "example.titleReview": "Review your spending",
+  "example.note":
+    "Explore the summary, upcoming payments and one action below. Live AI is optional.",
+  "example.blank": "Start a blank session",
+  "ui.learning": "Savings tools",
+  "upcoming.title": "Upcoming payments",
+  "upcoming.unpaid": "Unpaid: {amount}",
+  "upcoming.add": "Bill",
+  "upcoming.closeForm": "Close add bill form",
+  "upcoming.addAria": "Add a bill",
+  "upcoming.titlePlaceholder": "Title (e.g. Broadband)",
+  "upcoming.titleLabel": "Bill title",
+  "upcoming.amountPlaceholder": "Amount ₹",
+  "upcoming.amountLabel": "Bill amount in rupees",
+  "upcoming.dueLabel": "Due date",
+  "upcoming.addSubmit": "Add recurring bill",
+  "upcoming.empty": "No upcoming bills scheduled.",
+  "upcoming.paid": "Paid",
+  "upcoming.markPaid": "Mark Paid",
 } as const;
 
 export type TKey = keyof typeof en;
@@ -249,7 +338,7 @@ const ta: Dict = {
   "nav.nextMonth": "அடுத்த மாதம்",
   "nav.sections": "பிரிவுகள்",
   "nav.accountFilters": "கணக்கு வடிகட்டிகள்",
-  "onboard.kicker": "Sarvam ஆண்டு இறுதி ஹேக்கத்தான் · அதிகம் சேமி",
+  "onboard.kicker": "இயல்பாகவே தனிப்பட்டது",
   "onboard.title": "30 வினாடிகளில் உங்கள் பணத்தை அமைக்கலாம்",
   "onboard.sub":
     "நீங்கள் எப்படி சம்பாதிக்கிறீர்கள், செலவிடுகிறீர்கள் என்பதற்கேற்ப Undiyal அமைய உதவும் சில கேள்விகள். எதுவும் முன்னரே நிரப்பப்படவில்லை; நீங்கள் கேட்காத வரை எதுவும் சாதனத்தை விட்டு வெளியேறாது.",
@@ -309,16 +398,21 @@ const ta: Dict = {
   "empty.kicker": "உங்கள் பேரேடு காலியாக உள்ளது",
   "empty.title": "உங்கள் முதல் உண்மையான பதிவுடன் தொடங்குங்கள்",
   "empty.sub":
-    "எதுவும் முன்னரே நிரப்பப்படவில்லை. அறிக்கையை இறக்குமதி செய்யுங்கள், ஒரு செலவைச் சேருங்கள், அல்லது Undiyal எப்படி வேலை செய்கிறது என பார்க்க விரைவு சுற்றுப்பயணத்தை மேற்கொள்ளுங்கள்.",
+    "எதுவும் முன்னரே நிரப்பப்படவில்லை. அறிக்கையை இறக்குமதி செய்யுங்கள், ஒரு செலவைச் சேருங்கள், அல்லது கற்பனை உதாரணத்தை முயற்சிக்கவும்.",
   "empty.importCta": "அறிக்கையை இறக்குமதி செய்",
   "empty.addCta": "ஒரு செலவைச் சேர்",
+  "empty.exampleCta": "கற்பனை உதாரணத்தை முயற்சி",
+  "empty.exampleNote":
+    "கற்பனைத் தரவு மட்டும். உண்மையான விவரங்கள் எதுவும் பயன்படுத்தப்படாது.",
+  "empty.privacy":
+    "இந்தச் சாதனத்தில் படிக்கப்படும். தனிப்பட்ட பெட்டகத்தை உருவாக்கும் வரை மீள்ஏற்றுதலுக்குப் பின் எதுவும் சேமிக்கப்படாது.",
   "empty.tourCta": "30 வினாடி சுற்றுப்பயணம்",
   "empty.setupCta": "தனிப்பட்ட அமைப்பு",
   "empty.tipHeading": "தெரிந்து கொள்ளுங்கள்",
   "empty.tip1":
-    "அறிக்கைகள் இந்தச் சாதனத்திலேயே படிக்கப்படும். நீங்கள் சேமி என்பதை அழுத்திய பிறகே வரிகள் உள்ளூர் Go சேவையகத்திற்குச் செல்லும்.",
+    "அறிக்கைகள் இந்தச் சாதனத்தில் படிக்கப்படும். தனிப்பட்ட பெட்டகத்தை உருவாக்கும் வரை மீள்ஏற்றுதலுக்குப் பின் எதுவும் சேமிக்கப்படாது.",
   "empty.tip2":
-    "நீங்கள் கேட்கும்போது மட்டுமே Sarvam AI இயங்கும்: பேச்சுக்கு Saaras, Ask மற்றும் மொழிபெயர்ப்புக்கு sarvam-105b, குரல் பதில்களுக்கு Bulbul.",
+    "நீங்கள் தட்டி கேட்கும்போது மட்டுமே AI இயங்கும். படித்தல், கணக்குகள், நுண்ணறிவு இந்தச் சாதனத்திலேயே இருக்கும்.",
   "empty.tip3":
     "அறிக்கையின் தொடர் இருப்பு ஒவ்வொரு வரியுடனும் பொருந்தும்போது மட்டுமே Balance check: verified காட்டப்படும்.",
   "empty.checklistTitle": "உங்கள் அமைப்பு",
@@ -359,7 +453,7 @@ const ta: Dict = {
     "ஒவ்வொரு வரியும் அறிக்கையுடன் பொருந்தும்போது Review-இல் Balance check: verified தெரியும்.",
   "help.3t": "AI நீங்கள் கேட்கும்போது மட்டும்",
   "help.3b":
-    "படித்தல் மற்றும் நுண்ணறிவு உள்ளூரில் நடக்கும். Saaras, sarvam-105b, Bulbul நீங்கள் கேட்கும்போது மட்டுமே இயங்கும்.",
+    "படித்தல், நுண்ணறிவு இந்தச் சாதனத்திலேயே. பேச்சு, விளக்கம், மொழிபெயர்ப்பு ஆகியவை நீங்கள் தட்டும்போது மட்டுமே Sarvam AI-ஐப் பயன்படுத்தும்.",
   "help.4t": "எப்போதும் மீட்டமைக்கலாம்",
   "help.4b":
     "கருவிகள் → தனிப்பட்ட அமைப்பில் எல்லாவற்றையும் மீட்டமைத்து இந்த அமைப்பை மீண்டும் செய்யலாம்.",
@@ -403,6 +497,90 @@ const ta: Dict = {
   "setup.resetConfirm":
     "எல்லாவற்றையும் மீட்டமைக்கவா? அனைத்து பரிவர்த்தனைகள், பட்ஜெட்டுகள், கணக்குகள், விதிகள் மற்றும் அமைப்பு அழிக்கப்படும். இதைத் திரும்பப் பெற முடியாது.",
   "setup.resetDone": "எல்லா தரவும் மீட்டமைக்கப்பட்டது. அமைப்பு மீண்டும் தொடங்குகிறது.",
+  "home.title": "இந்த மாதம் ஒரு பார்வையில்",
+  "home.confirmed": "உறுதிசெய்த செலவு",
+  "home.confirmedNote": "கொள்முதல்கள் கழித்து பொருந்திய பணத்திருப்பிகள்",
+  "home.leftBudget": "மாத வரம்பில் மீதம்",
+  "home.overBudget": "மாத வரம்பை மீறியது",
+  "home.noBudget": "மாத வரம்பு இன்னும் இல்லை",
+  "home.setLimit": "வரம்பை அமை",
+  "home.todayLimit": "இன்றைய வரம்பு",
+  "home.spentToday": "இன்று செலவு",
+  "home.leftToday": "இன்று மீதம்",
+  "home.overToday": "இன்று மீறியது",
+  "home.moneyOut": "வெளிச்சென்ற பணம்",
+  "home.moneyIn": "உள்வந்த பணம்",
+  "home.excludedNote":
+    "வெளிச்சென்ற பணத்தில் {amount} பணமாற்றங்கள், பணம் எடுத்தல், முதலீடுகள் மற்றும் அட்டை பில் செலுத்தல்கள் அடங்கும் - இவை செலவு அல்ல.",
+  "home.reviewPayments": "{n} பணப் பரிவர்த்தனையை மதிப்பாய்வு செய்",
+  "home.viewTransactions": "பரிவர்த்தனைகளைப் பார்",
+  "home.viewInsights": "நுண்ணறிவு & சேமிப்பு வழிகளைப் பார்",
+  "home.howItAdds": "இது எப்படிக் கூடுகிறது",
+  "home.grossDebits": "அனைத்து பற்றுகள்",
+  "home.matchedRefunds": "பொருந்திய பணத்திருப்பிகள்",
+  "home.excluded": "செலவாகக் கணக்கிடப்படாதவை",
+  "home.insight": "செய்ய வேண்டிய ஒரு விஷயம்",
+  "home.reviewTitle": "{n} பணப் பரிவர்த்தனைக்கு வகை தேவை",
+  "home.reviewBody":
+    "உங்கள் செலவுத் தொகை முழுமையாக இவற்றை உறுதிசெய்யுங்கள்.",
+  "home.reviewAction": "பணப் பரிவர்த்தனைகளை மதிப்பாய்வு செய்",
+  "home.overBudgetTitle": "உங்கள் வரம்பை மீறியுள்ளீர்கள்",
+  "home.overBudgetBody":
+    "உங்கள் மாத வரம்பை விட {amount} அதிகம். நெகிழ்வான செலவுகளை நிறுத்துங்கள் அல்லது கருவிகளில் வரம்பை மாற்றுங்கள்.",
+  "home.adjustBudget": "வரம்பை மாற்று",
+  "home.budgetLeftTitle": "இந்த மாதம் {amount} மீதம்",
+  "home.budgetLeftBody":
+    "மீதமுள்ள ஒவ்வொரு நாளுக்கும் சுமார் {perDay}. அடுத்த கொள்முதலுக்கு முன் முக்கிய வகைகளைப் பாருங்கள்.",
+  "home.insightAction": "நுண்ணறிவைப் பார்",
+  "home.topCategoryTitle": "{category} உங்கள் முக்கிய வகை",
+  "home.topCategoryBody":
+    "{category} {amount} ({percent}% செலவு). எந்தச் செலவுகள் சேர்ந்தன எனப் பார்க்க அதைத் திறக்கவும்.",
+  "home.topCategoryAction": "{category}-ஐப் பார்",
+  "home.setLimitTitle": "மாதச் செலவு வரம்பை அமைக்கவும்",
+  "home.setLimitBody":
+    "ஒவ்வொரு நாளும் எவ்வளவு பாதுகாப்பாகச் செலவிடலாம் எனப் பார்க்க வரம்பைச் சேர்க்கவும்.",
+  "home.addTitle": "உங்கள் முதல் செலவைச் சேர்க்கவும்",
+  "home.addBody":
+    "நுண்ணறிவுகளைத் திறக்க ஒரு அறிக்கையை இறக்குமதி செய்யுங்கள் அல்லது செலவைச் சேருங்கள்.",
+  "onboard.private": "இயல்பாகவே தனிப்பட்டது",
+  "onboard.welcomeTitle": "உங்கள் பணத்துடன் தொடங்குங்கள்",
+  "onboard.welcomeSub":
+    "அறிக்கையை இறக்குமதி செய்யுங்கள், செலவைச் சேருங்கள், அல்லது கற்பனை உதாரணத்தை முயற்சிக்கவும். அமைப்பு விருப்பமானது.",
+  "onboard.importCta": "அறிக்கையை இறக்குமதி செய்",
+  "onboard.addCta": "ஒரு செலவைச் சேர்",
+  "onboard.exampleCta": "கற்பனை உதாரணத்தை முயற்சி",
+  "onboard.exampleHint":
+    "விருப்பம்: சுற்றிப் பார்க்க 21 கற்பனைப் பரிவர்த்தனைகள் ஏற்றப்படும். உண்மையான தரவு இல்லை.",
+  "onboard.skip": "இப்போதைக்கு அமைப்பைத் தவிர்",
+  "onboard.personalize": "வருமானம், கணக்குகள் & மொழியைத் தனிப்பயனாக்கு",
+  "onboard.personalizeHint":
+    "விருப்பம். பின்னர் கருவிகளில் மாற்றலாம்.",
+  "onboard.backToStart": "தொடக்கத்திற்குத் திரும்பு",
+  "onboard.languageLabel": "செயலி மொழி",
+  "onboard.moreVoiceLangs": "குரல் பதில்களுக்கான கூடுதல் மொழிகள்",
+  "onboard.privateNote":
+    "எதுவும் முன்னரே நிரப்பப்படவில்லை. உங்கள் பேரேடு இந்தச் சாதனத்திலேயே இருக்கும்.",
+  "example.badge": "கற்பனை உதாரணம்",
+  "example.title": "ஒரே கடை, 21 பணப் பரிவர்த்தனைகள்",
+  "example.titleReview": "உங்கள் செலவை மதிப்பாய்வு செய்யுங்கள்",
+  "example.note":
+    "கீழே உள்ள சுருக்கம், வரவிருக்கும் பணம் மற்றும் ஒரு செயலைப் பாருங்கள். நேரடி AI விருப்பமானது.",
+  "example.blank": "காலியான அமர்வைத் தொடங்கு",
+  "ui.learning": "சேமிப்புக் கருவிகள்",
+  "upcoming.title": "வரவிருக்கும் கட்டணங்கள்",
+  "upcoming.unpaid": "நிலுவை: {amount}",
+  "upcoming.add": "பில்",
+  "upcoming.closeForm": "பில் படிவத்தை மூடு",
+  "upcoming.addAria": "ஒரு பில் சேர்",
+  "upcoming.titlePlaceholder": "தலைப்பு (எ.கா. பிராட்பேண்ட்)",
+  "upcoming.titleLabel": "பில் தலைப்பு",
+  "upcoming.amountPlaceholder": "தொகை ₹",
+  "upcoming.amountLabel": "ரூபாயில் பில் தொகை",
+  "upcoming.dueLabel": "கட்ட வேண்டிய தேதி",
+  "upcoming.addSubmit": "மீண்டும் வரும் பில்லைச் சேர்",
+  "upcoming.empty": "வரவிருக்கும் பில் எதுவும் இல்லை.",
+  "upcoming.paid": "செலுத்தப்பட்டது",
+  "upcoming.markPaid": "செலுத்தியதாகக் குறி",
 };
 
 const hi: Dict = {
@@ -433,7 +611,7 @@ const hi: Dict = {
   "nav.nextMonth": "अगला महीना",
   "nav.sections": "सेक्शन",
   "nav.accountFilters": "खाता फ़िल्टर",
-  "onboard.kicker": "Sarvam साल के अंत का हैकाथॉन · ज़्यादा बचत करें",
+  "onboard.kicker": "डिफ़ॉल्ट रूप से निजी",
   "onboard.title": "30 सेकंड में अपना पैसा सेट करें",
   "onboard.sub":
     "कुछ सवाल, ताकि Undiyal आपकी कमाई और खर्च के हिसाब से काम करे। कुछ भी पहले से भरा नहीं है और आपके कहे बिना कुछ भी इस डिवाइस से बाहर नहीं जाता।",
@@ -499,7 +677,7 @@ const hi: Dict = {
   "empty.tip1":
     "स्टेटमेंट इसी डिवाइस पर पढ़े जाते हैं। सेव दबाने के बाद ही लाइनें लोकल Go सर्वर पर जाती हैं।",
   "empty.tip2":
-    "Sarvam AI सिर्फ़ आपके कहने पर चलता है: आवाज़ के लिए Saaras, Ask और अनुवाद के लिए sarvam-105b, वॉइस जवाब के लिए Bulbul।",
+    "AI सिर्फ़ आपके टैप और पूछने पर चलता है। पढ़ना, कुल और इनसाइट्स इसी डिवाइस पर रहते हैं।",
   "empty.tip3":
     "Balance check: verified तभी दिखता है जब स्टेटमेंट का चलता बैलेंस हर लाइन से मेल खाए।",
   "empty.checklistTitle": "आपका सेटअप",
@@ -538,7 +716,7 @@ const hi: Dict = {
   "help.2b": "हर लाइन स्टेटमेंट से मेल खाए तो Review में Balance check: verified दिखता है।",
   "help.3t": "AI सिर्फ़ आपके कहने पर",
   "help.3b":
-    "पढ़ना और इनसाइट्स लोकल हैं। Saaras, sarvam-105b और Bulbul सिर्फ़ आपके कहने पर चलते हैं।",
+    "पढ़ना और इनसाइट्स इसी डिवाइस पर चलते हैं। आवाज़, व्याख्या और अनुवाद केवल आपके टैप करने पर Sarvam AI का उपयोग करते हैं।",
   "help.4t": "कभी भी रीसेट करें",
   "help.4b": "टूल्स → व्यक्तिगत सेटअप से सब कुछ रीसेट करके यह सेटअप दोबारा चला सकते हैं।",
   "help.tourCta": "30 सेकंड का टूर लें",
@@ -609,7 +787,7 @@ const te: Dict = {
   "nav.nextMonth": "తదుపరి నెల",
   "nav.sections": "విభాగాలు",
   "nav.accountFilters": "ఖాతా ఫిల్టర్లు",
-  "onboard.kicker": "Sarvam సంవత్సరాంత హ్యాకథాన్ · ఎక్కువ సేవ్ చేయండి",
+  "onboard.kicker": "డిఫాల్ట్‌గా ప్రైవేట్",
   "onboard.title": "30 సెకన్లలో మీ డబ్బును సెటప్ చేయండి",
   "onboard.sub":
     "మీరు ఎలా సంపాదిస్తారు, ఖర్చు చేస్తారు అనే దానికి తగ్గట్టు Undiyal పనిచేయడానికి కొన్ని ప్రశ్నలు. ఏదీ ముందుగా నింపబడదు; మీరు అడగకుండా ఏదీ ఈ పరికరాన్ని దాటి వెళ్లదు.",
@@ -675,7 +853,7 @@ const te: Dict = {
   "empty.tip1":
     "స్టేట్‌మెంట్‌లు ఈ పరికరంలోనే చదువుతాయి. మీరు సేవ్ నొక్కిన తర్వాతే లైన్లు లోకల్ Go సర్వర్‌కు వెళ్తాయి.",
   "empty.tip2":
-    "మీరు అడిగినప్పుడే Sarvam AI నడుస్తుంది: వాయిస్‌కు Saaras, Ask మరియు అనువాదానికి sarvam-105b, వాయిస్ సమాధానాలకు Bulbul.",
+    "మీరు నొక్కి అడిగినప్పుడే AI నడుస్తుంది. పఠనం, మొత్తాలు మరియు ఇన్‌సైట్‌లు ఈ పరికరంలోనే ఉంటాయి.",
   "empty.tip3":
     "స్టేట్‌మెంట్ రన్నింగ్ బ్యాలెన్స్ ప్రతి లైన్‌తో సరిపోలినప్పుడే Balance check: verified కనిపిస్తుంది.",
   "empty.checklistTitle": "మీ సెటప్",
@@ -713,7 +891,7 @@ const te: Dict = {
   "help.2t": "బ్యాలెన్స్ తనిఖీ చేయండి",
   "help.2b": "ప్రతి లైన్ స్టేట్‌మెంట్‌తో సరిపోలితే Reviewలో Balance check: verified కనిపిస్తుంది.",
   "help.3t": "AI మీరు అడిగినప్పుడు మాత్రమే",
-  "help.3b": "చదవడం, ఇన్‌సైట్స్ లోకల్. Saaras, sarvam-105b, Bulbul మీరు అడిగినప్పుడే నడుస్తాయి.",
+  "help.3b": "పఠనం మరియు ఇన్‌సైట్‌లు ఈ పరికరంలోనే నడుస్తాయి. ప్రసంగం, వివరణలు మరియు అనువాదాలు మీరు నొక్కినప్పుడు మాత్రమే Sarvam AIని ఉపయోగిస్తాయి.",
   "help.4t": "ఎప్పుడైనా రీసెట్ చేయండి",
   "help.4b": "టూల్స్ → వ్యక్తిగత సెటప్ నుంచి అన్నీ రీసెట్ చేసి ఈ సెటప్ మళ్లీ చేయవచ్చు.",
   "help.tourCta": "30 సెకన్ల టూర్ తీసుకో",
@@ -784,7 +962,7 @@ const kn: Dict = {
   "nav.nextMonth": "ಮುಂದಿನ ತಿಂಗಳು",
   "nav.sections": "ವಿಭಾಗಗಳು",
   "nav.accountFilters": "ಖಾತೆ ಫಿಲ್ಟರ್‌ಗಳು",
-  "onboard.kicker": "Sarvam ವರ್ಷಾಂತ್ಯ ಹ್ಯಾಕಥಾನ್ · ಹೆಚ್ಚು ಉಳಿಸಿ",
+  "onboard.kicker": "ಡಿಫಾಲ್ಟ್ ಆಗಿ ಖಾಸಗಿ",
   "onboard.title": "30 ಸೆಕೆಂಡುಗಳಲ್ಲಿ ನಿಮ್ಮ ಹಣವನ್ನು ಸಿದ್ಧಪಡಿಸಿ",
   "onboard.sub":
     "ನೀವು ಹೇಗೆ ಗಳಿಸುತ್ತೀರಿ ಮತ್ತು ಖರ್ಚು ಮಾಡುತ್ತೀರಿ ಎಂಬುದಕ್ಕೆ ತಕ್ಕಂತೆ Undiyal ಕೆಲಸ ಮಾಡಲು ಕೆಲವು ಪ್ರಶ್ನೆಗಳು. ಏನೂ ಮೊದಲೇ ತುಂಬಿಲ್ಲ; ನೀವು ಕೇಳದ ಹೊರತು ಏನೂ ಈ ಸಾಧನದಿಂದ ಹೊರಹೋಗುವುದಿಲ್ಲ.",
@@ -850,7 +1028,7 @@ const kn: Dict = {
   "empty.tip1":
     "ಸ್ಟೇಟ್‌ಮೆಂಟ್‌ಗಳನ್ನು ಈ ಸಾಧನದಲ್ಲೇ ಓದಲಾಗುತ್ತದೆ. ನೀವು ಉಳಿಸಿ ಒತ್ತಿದ ಮೇಲೆಯೇ ಸಾಲುಗಳು ಸ್ಥಳೀಯ Go ಸರ್ವರ್‌ಗೆ ಹೋಗುತ್ತವೆ.",
   "empty.tip2":
-    "ನೀವು ಕೇಳಿದಾಗ ಮಾತ್ರ Sarvam AI ಚಲಿಸುತ್ತದೆ: ಧ್ವನಿಗೆ Saaras, Ask ಮತ್ತು ಅನುವಾದಕ್ಕೆ sarvam-105b, ಧ್ವನಿ ಉತ್ತರಕ್ಕೆ Bulbul.",
+    "ನೀವು ಟ್ಯಾಪ್ ಮಾಡಿ ಕೇಳಿದಾಗ ಮಾತ್ರ AI ಚಲಿಸುತ್ತದೆ. ಓದುವುದು, ಒಟ್ಟುಗಳು ಮತ್ತು ಒಳನೋಟಗಳು ಈ ಸಾಧನದಲ್ಲೇ ಇರುತ್ತವೆ.",
   "empty.tip3":
     "ಸ್ಟೇಟ್‌ಮೆಂಟ್‌ನ ರನಿಂಗ್ ಬ್ಯಾಲೆನ್ಸ್ ಪ್ರತಿ ಸಾಲಿನೊಂದಿಗೆ ಹೊಂದಿದಾಗ ಮಾತ್ರ Balance check: verified ಕಾಣಿಸುತ್ತದೆ.",
   "empty.checklistTitle": "ನಿಮ್ಮ ಸೆಟಪ್",
@@ -888,7 +1066,7 @@ const kn: Dict = {
   "help.2t": "ಬ್ಯಾಲೆನ್ಸ್ ಪರಿಶೀಲಿಸಿ",
   "help.2b": "ಪ್ರತಿ ಸಾಲು ಸ್ಟೇಟ್‌ಮೆಂಟ್‌ನೊಂದಿಗೆ ಹೊಂದಿದಾಗ Reviewನಲ್ಲಿ Balance check: verified ಕಾಣುತ್ತದೆ.",
   "help.3t": "AI ನೀವು ಕೇಳಿದಾಗ ಮಾತ್ರ",
-  "help.3b": "ಓದುವುದು ಮತ್ತು ಒಳನೋಟಗಳು ಸ್ಥಳೀಯ. Saaras, sarvam-105b, Bulbul ನೀವು ಕೇಳಿದಾಗ ಮಾತ್ರ ಚಲಿಸುತ್ತವೆ.",
+  "help.3b": "ಓದುವುದು ಮತ್ತು ಒಳನೋಟಗಳು ಈ ಸಾಧನದಲ್ಲೇ ನಡೆಯುತ್ತವೆ. ಮಾತು, ವಿವರಣೆಗಳು ಮತ್ತು ಅನುವಾದಗಳು ನೀವು ಟ್ಯಾಪ್ ಮಾಡಿದಾಗ ಮಾತ್ರ Sarvam AI ಬಳಸುತ್ತವೆ.",
   "help.4t": "ಯಾವಾಗ ಬೇಕಾದರೂ ರೀಸೆಟ್ ಮಾಡಿ",
   "help.4b": "ಟೂಲ್ಸ್ → ವೈಯಕ್ತಿಕ ಸೆಟಪ್‌ನಿಂದ ಎಲ್ಲವನ್ನೂ ರೀಸೆಟ್ ಮಾಡಿ ಈ ಸೆಟಪ್ ಮತ್ತೆ ಮಾಡಬಹುದು.",
   "help.tourCta": "30 ಸೆಕೆಂಡುಗಳ ಪ್ರವಾಸ ಮಾಡಿ",
@@ -959,7 +1137,7 @@ const ml: Dict = {
   "nav.nextMonth": "അടുത്ത മാസം",
   "nav.sections": "വിഭാഗങ്ങൾ",
   "nav.accountFilters": "അക്കൗണ്ട് ഫിൽട്ടറുകൾ",
-  "onboard.kicker": "Sarvam വർഷാന്ത്യ ഹാക്ക്തോൺ · കൂടുതൽ ലാഭിക്കുക",
+  "onboard.kicker": "സ്വതവേ സ്വകാര്യം",
   "onboard.title": "30 സെക്കൻഡിൽ നിങ്ങളുടെ പണം ക്രമീകരിക്കാം",
   "onboard.sub":
     "നിങ്ങൾ എങ്ങനെ സമ്പാദിക്കുന്നു, ചെലവഴിക്കുന്നു എന്നതിനനുസരിച്ച് Undiyal പ്രവർത്തിക്കാൻ കുറച്ച് ചോദ്യങ്ങൾ. ഒന്നും മുൻകൂട്ടി നിറച്ചിട്ടില്ല; നിങ്ങൾ ആവശ്യപ്പെടാതെ ഒന്നും ഈ ഉപകരണത്തിൽ നിന്ന് പുറത്തുപോകില്ല.",
@@ -1025,7 +1203,7 @@ const ml: Dict = {
   "empty.tip1":
     "സ്റ്റേറ്റ്മെന്റുകൾ ഈ ഉപകരണത്തിൽ തന്നെ വായിക്കും. നിങ്ങൾ സേവ് അമർത്തിയ ശേഷം മാത്രമേ വരികൾ ലോക്കൽ Go സെർവറിലേക്ക് പോകൂ.",
   "empty.tip2":
-    "നിങ്ങൾ ചോദിക്കുമ്പോൾ മാത്രമേ Sarvam AI പ്രവർത്തിക്കൂ: ശബ്ദത്തിന് Saaras, Ask-നും വിവർത്തനത്തിനും sarvam-105b, ശബ്ദ മറുപടികൾക്ക് Bulbul.",
+    "നിങ്ങൾ ടാപ്പ് ചെയ്ത് ചോദിക്കുമ്പോൾ മാത്രം AI പ്രവർത്തിക്കും. വായന, ആകെത്തുകകൾ, ഉൾക്കാഴ്ചകൾ ഈ ഉപകരണത്തിൽ തന്നെ നിൽക്കും.",
   "empty.tip3":
     "സ്റ്റേറ്റ്മെന്റിന്റെ റണ്ണിംഗ് ബാലൻസ് ഓരോ വരിയുമായും ഒത്താൽ മാത്രമേ Balance check: verified കാണിക്കൂ.",
   "empty.checklistTitle": "നിങ്ങളുടെ സെറ്റപ്പ്",
@@ -1063,7 +1241,7 @@ const ml: Dict = {
   "help.2t": "ബാലൻസ് പരിശോധിക്കുക",
   "help.2b": "ഓരോ വരിയും സ്റ്റേറ്റ്മെന്റുമായി ഒത്താൽ Review-ൽ Balance check: verified കാണിക്കും.",
   "help.3t": "AI നിങ്ങൾ ചോദിക്കുമ്പോൾ മാത്രം",
-  "help.3b": "വായനയും ഉൾക്കാഴ്ചകളും ലോക്കൽ. Saaras, sarvam-105b, Bulbul നിങ്ങൾ ചോദിക്കുമ്പോൾ മാത്രം പ്രവർത്തിക്കും.",
+  "help.3b": "വായനയും ഉൾക്കാഴ്ചകളും ഈ ഉപകരണത്തിൽ തന്നെ നടക്കും. സംസാരം, വിശദീകരണങ്ങൾ, വിവർത്തനങ്ങൾ എന്നിവ നിങ്ങൾ ടാപ്പ് ചെയ്യുമ്പോൾ മാത്രം Sarvam AI ഉപയോഗിക്കും.",
   "help.4t": "എപ്പോൾ വേണമെങ്കിലും റീസെറ്റ് ചെയ്യാം",
   "help.4b": "ഉപകരണങ്ങൾ → വ്യക്തിഗത സെറ്റപ്പിൽ നിന്ന് എല്ലാം റീസെറ്റ് ചെയ്ത് ഈ സെറ്റപ്പ് വീണ്ടും ചെയ്യാം.",
   "help.tourCta": "30 സെക്കൻഡ് ടൂർ എടുക്കുക",

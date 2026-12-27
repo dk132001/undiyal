@@ -38,6 +38,18 @@ export type CategoryRule = {
   category: string;
 };
 
+export type MerchantUndoRow = {
+  id: string;
+  category: string;
+  needsReview: boolean;
+};
+
+export type MerchantUndo = {
+  label?: string;
+  rows?: MerchantUndoRow[];
+  rules?: CategoryRule[];
+};
+
 export type BankAlert = {
   id: string;
   accountId: string;
@@ -61,7 +73,16 @@ export type SummaryResult = {
   totalCreditsPaise: number;
   refundsPaise: number;
   netSpendPaise: number;
+  cashOutflowPaise?: number;
+  cashInflowPaise?: number;
+  transferPaise?: number;
+  investmentPaise?: number;
+  cashWithdrawalPaise?: number;
+  cardSettlementPaise?: number;
+  otherMovementPaise?: number;
   uncertainRefundIds?: string[];
+  unmatchedSettlementIds?: string[];
+  unmatchedTransferIds?: string[];
 };
 
 export type TallyResponse = {
@@ -91,11 +112,13 @@ export type Batch = {
   alerts?: BankAlert[];
   transcript?: string;
   skipped?: number;
+  duplicatesSkipped?: number;
   skippedRows?: SkippedRow[];
   warnings?: string[];
   canUndo?: boolean;
   undoEditedSince?: boolean;
   undoLabel?: string;
+  lastMerchantUndo?: MerchantUndo;
   ambiguousDates?: boolean;
   balanceCheck?: BalanceCheck;
   sheets?: string[];
@@ -154,6 +177,7 @@ export type ToolTab =
   | "setup"
   | "accounts"
   | "budgets"
+  | "learning"
   | "review"
   | "alerts"
   | "tally"

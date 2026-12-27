@@ -1,6 +1,9 @@
 "use client";
+import {Payday,readPlan,type Plan} from "./components/Payday"
+import {unpaidBefore,paise as planPaise} from "./afford"
 import {MoneyLab} from "./components/MoneyLab"
-import {connected} from "./browser"
+import {personal} from "./vaultControl"
+import {connected, hostedAI} from "./browser"
 import {sessionFetch,memory} from "./browser";
 import {SpendingReview} from "./components/SpendingReview";
 import {SavingsCoach} from "./components/SavingsCoach";
@@ -34,22 +37,33 @@ import {
   CircleHelp,
   Compass,
 } from "lucide-react";
-import { makeT, TALK_LANG_LABELS, UI_LANGS } from "./i18n";
+import {quickExpense,spokenCategory,voiceExamples} from "./quickExpense"
+import { TALK_LANG_LABELS, makeT, type TalkLang, type UiLang } from "./i18n";
 import {
   DEFAULT_SETUP,
   monthlyIncomePaise,
   normalizeSetup,
   type Setup,
 } from "./setup";
-import { Onboarding, type SetupPayload } from "./components/Onboarding";
+import {
+  Onboarding,
+  type OnboardingAction,
+  type SetupPayload,
+} from "./components/Onboarding";
 import { QuickTour } from "./components/QuickTour";
 import { HelpSheet } from "./components/HelpSheet";
-import { DailyPlanCard } from "./components/DailyPlanCard";
+import { HomeSummaryCard } from "./components/HomeSummaryCard";
+import { ActionableInsightCard } from "./components/ActionableInsightCard";
+import {
+  summarizeLedger,
+  meaningOf,
+  meaningLabel,
+  MONEY_MEANINGS,
+} from "./finance";
 import {
   wav,
   statementFile,
   findDuplicateCandidates,
-  isExcludedCategory,
   buildTotalsOnlyShare,
   parsePdfLines,
   type ExpenseRow,
@@ -63,7 +77,6 @@ import {
   type ImportInfo,
   type CategoryRule,
   type BankAlert,
-  type SummaryResult,
   type TallyResponse,
   type AiCategorizePreview,
   type InsightsData,
@@ -78,7 +91,6 @@ import {
   type VoiceCoachHandle,
 } from "./components/VoiceCoach";
 import {
-  HeroBentoRow,
   DailyBurnChart,
   CategoryCapsCard,
   UpcomingBillsCard,
@@ -106,6 +118,10 @@ function merchantTitle(r: Row) {
 }
 const sum = (rows: Row[]) => rows.reduce((n, r) => n + r.paise, 0);
 const quickCats = ["Dining", "Groceries", "Travel", "Bills", "Shopping", "Other"];
+
+type MerchantUndoState =
+  | { kind: "draft"; label: string; previousDraft: Row[] }
+  | { kind: "saved"; label: string };
 
 class LockedError extends Error {
   constructor() {
@@ -151,115 +167,6 @@ function formatMonthLabel(ym: string): string {
     month: "short",
     year: "numeric",
   }).format(new Date(Date.UTC(y, m - 1, 1)));
-}
-
-function computeClientSummary(
-  rows: Row[],
-  accounts: AccountInfo[],
-  accountId: string,
-  from: string,
-  to: string,
-): SummaryResult {
-  const filtered = rows.filter((r) => {
-    if (accountId !== "all" && (r.accountId || "default") !== accountId)
-      return false;
-    if (from && r.date < from) return false;
-    if (to && r.date > to) return false;
-    return true;
-  });
-  let hasOpening = false;
-  let openingPaise = 0;
-  for (const a of accounts) {
-    if ((accountId === "all" || a.id === accountId) && a.hasOpening) {
-      hasOpening = true;
-      openingPaise += a.openingPaise || 0;
-    }
-  }
-  let grossDebitsPaise = 0;
-  let excludedDebitsPaise = 0;
-  let eligibleDebitsPaise = 0;
-  let totalCreditsPaise = 0;
-  const debits: Row[] = [];
-  const credits: Row[] = [];
-  for (const r of filtered) {
-    if (r.direction === "credit") {
-      totalCreditsPaise += r.paise;
-      credits.push(r);
-    } else {
-      grossDebitsPaise += r.paise;
-      if (isExcludedCategory(r.category)) {
-        excludedDebitsPaise += r.paise;
-      } else {
-        eligibleDebitsPaise += r.paise;
-        debits.push(r);
-      }
-    }
-  }
-  const rem = new Map<string, number>();
-  debits.forEach((d, idx) => rem.set(d.id || String(idx), d.paise));
-  let refundsPaise = 0;
-  const uncertainRefundIds: string[] = [];
-  const refundCategories = new Map<Row, string>();
-  for (const c of credits) {
-    if (c.category.trim().toLowerCase() !== "refund" && !c.matchedRefundTo)
-      continue;
-    let matchedKey = "";
-    if (c.matchedRefundTo && (rem.get(c.matchedRefundTo) || 0) >= c.paise) {
-      matchedKey = c.matchedRefundTo;
-    }
-    if (!matchedKey && c.reference?.trim()) {
-      const ref = c.reference.trim().toLowerCase();
-      const cands = debits.filter(
-        (d, idx) =>
-          (d.accountId || "default") === (c.accountId || "default") &&
-          d.reference?.trim().toLowerCase() === ref &&
-          (rem.get(d.id || String(idx)) || 0) >= c.paise,
-      );
-      if (cands.length === 1) matchedKey = cands[0].id || "";
-    }
-    if (!matchedKey) {
-      const cn = c.item.trim().toLowerCase();
-      const cands = debits.filter((d, idx) => {
-        if ((d.accountId || "default") !== (c.accountId || "default"))
-          return false;
-        if ((rem.get(d.id || String(idx)) || 0) < c.paise) return false;
-        const dn = d.item.trim().toLowerCase();
-        return dn === cn || (cn && dn && (cn.includes(dn) || dn.includes(cn)));
-      });
-      if (cands.length === 1) matchedKey = cands[0].id || "";
-    }
-    if (matchedKey) {
-      refundCategories.set(
-        c,
-        debits.find((d) => d.id === matchedKey)?.category || "Refund",
-      );
-      rem.set(matchedKey, (rem.get(matchedKey) || 0) - c.paise);
-      refundsPaise += c.paise;
-    } else {
-      if (c.id) uncertainRefundIds.push(c.id);
-      if (c.category.trim().toLowerCase() === "refund") {
-        refundCategories.set(c, "Refund");
-        refundsPaise += c.paise;
-      }
-    }
-  }
-  const netSpendPaise = eligibleDebitsPaise - refundsPaise;
-  const closingPaise = hasOpening
-    ? openingPaise + totalCreditsPaise - grossDebitsPaise
-    : 0;
-  return {
-    accountId,
-    hasOpening,
-    openingPaise,
-    closingPaise,
-    grossDebitsPaise,
-    excludedDebitsPaise,
-    eligibleDebitsPaise,
-    totalCreditsPaise,
-    refundsPaise,
-    netSpendPaise,
-    uncertainRefundIds,
-  };
 }
 
 export default function Home() {
@@ -314,6 +221,7 @@ export default function Home() {
   const [allowUnsigned, setAllowUnsigned] = useState(true);
   const [busy, wait] = useState(false);
   const [note, notify] = useState("");
+  const [merchantUndo, setMerchantUndo] = useState<MerchantUndoState | null>(null);
   const [error, fail] = useState("");
   const [recording, record] = useState(false);
   const [importInfo, setImportInfo] = useState<ImportInfo | null>(null);
@@ -349,6 +257,11 @@ export default function Home() {
   // Inline edit
   const [editingRow, setEditingRow] = useState<Row | null>(null);
   const [learnRuleOnEdit, setLearnRuleOnEdit] = useState(false);
+  const [lastClassificationUndo, setLastClassificationUndo] = useState<{
+    id: string;
+    patch: { category: string; meaning?: string; needsReview?: boolean };
+    label: string;
+  } | null>(null);
 
   // Tools
   const [assistEnabled, setAssistEnabled] = useState(false);
@@ -375,6 +288,7 @@ export default function Home() {
   const [voiceRequest, setVoiceRequest] = useState(0);
   const [voiceBusy, setVoiceBusy] = useState(false);
 
+  const [plan,setPlan]=useState<Plan|null>(null)
   // Upcoming Recurring Bills (memory)
   const [bills, setBills] = useState<UpcomingBill[]>([]);
 
@@ -399,6 +313,7 @@ export default function Home() {
         setLargeText(true);
         document.documentElement.setAttribute("data-text", "large");
       }
+      setPlan(readPlan())
       const savedBills = memory.getItem("undiyal_upcoming_bills");
       if (savedBills) {
         const parsed = JSON.parse(savedBills);
@@ -439,6 +354,45 @@ export default function Home() {
     } catch {}
   }
 
+  function addBill(title: string, paise: number, dueDate: string) {
+    saveBills([
+      ...bills,
+      {
+        id: "b_" + Date.now(),
+        title,
+        category: "Bills",
+        paise,
+        dueDate,
+      },
+    ]);
+  }
+
+  function markBillPaid(bill: UpcomingBill) {
+    void work(async () => {
+      const b = await api(
+        "expenses",
+        JSON.stringify({
+          expenses: [
+            {
+              accountId: filterAccount === "all" ? "default" : filterAccount,
+              item: bill.title,
+              category: bill.category,
+              date: todayIST(),
+              paise: bill.paise,
+              direction: "debit",
+              source: "manual",
+            },
+          ],
+        }),
+      );
+      applyBatch(b);
+      saveBills(
+        bills.map((x) => (x.id === bill.id ? { ...x, paid: true } : x)),
+      );
+      notify(`Marked "${bill.title}" paid and saved to ledger.`);
+    });
+  }
+
   // Cmd/Ctrl+K shortcut & Esc to close Quick-Add
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -471,7 +425,8 @@ export default function Home() {
     }
   }, [quickAddOpen, quickMode]);
 
-  function applyBatch(b: Batch, opts?: { pickAccount?: boolean }) {
+  function applyBatch(b: Batch, opts?: { pickAccount?: boolean; keepMerchantUndo?: boolean }) {
+    if (!opts?.keepMerchantUndo) setMerchantUndo(null);
     setRows(b.expenses || []);
     setTrash(b.trash || []);
     if (b.accounts) {
@@ -501,7 +456,7 @@ export default function Home() {
   }
 
   const [example,setExample]=useState(false)
-  async function startExample(){
+  async function startExample(prefs?: { language: UiLang; talkLang: TalkLang }){
     const csv=["Date,Narration,Withdrawal Amt.,Deposit Amt.,Balance"]
     let balance=50000
     for(let i=1;i<=21;i++){
@@ -512,10 +467,13 @@ export default function Home() {
     const batch=await api<Batch>("import?accountId=default&dateOrder=DMY&source=csv",csv.join("\n"))
     await classifyStatement(batch)
     if(batch.expenses?.length!==21)throw Error("Example statement unavailable")
-    await api("setup",JSON.stringify({onboarded:true,tourDone:true,language:"en",talkLang:"en",addMethod:"import",incomeCycle:"monthly",incomePaise:2500000,payDays:30,applyBudget:true,budgetPaise:1750000}))
+    const language=prefs?.language ?? setup.language
+    const talkLang=prefs?.talkLang ?? (prefs?.language ?? setup.talkLang)
+    await api("setup",JSON.stringify({onboarded:true,tourDone:true,language,talkLang,addMethod:"import",incomeCycle:"monthly",incomePaise:2500000,payDays:30,applyBudget:true,budgetPaise:1750000}))
     const result=await api<Batch>("expenses",JSON.stringify({expenses:batch.expenses,isImport:true,importLabel:"Fictional statement"}))
     applyBatch(result)
     setSelectedMonth("2026-12");setFilterFrom("2026-12-01");setFilterTo("2026-12-31")
+    setFilterAccount("all");setFilterPeriod("month");setFilterCat("all");setFilterSearch("");setFilterNeedsReview(false)
     setSection("overview");setExample(true)
   }
   async function refreshAll() {
@@ -535,12 +493,19 @@ export default function Home() {
 
   // First-run setup: income is a plan, never a ledger transaction. After the
   // wizard the quick tour opens once; its final CTA starts the chosen method.
-  async function completeSetup(payload: SetupPayload) {
+  async function completeSetup(payload: SetupPayload, action: OnboardingAction) {
     const b = await api<Batch>("setup", JSON.stringify(payload));
     applyBatch(b, { pickAccount: true });
     setSetup(normalizeSetup(b.setup || payload));
-    setTourOnFinish(payload.addMethod === "tour" ? null : payload.addMethod);
-    setShowTour(true);
+    if (action === "tour") {
+      setTourOnFinish(payload.addMethod === "tour" ? null : payload.addMethod);
+      setShowTour(true);
+      return;
+    }
+    if (action === "import" || action === "manual") {
+      setQuickMode(action);
+      setQuickAddOpen(true);
+    }
   }
 
   async function handleTourClose(start: boolean) {
@@ -597,6 +562,8 @@ export default function Home() {
     setTourOnFinish(null);
     setShowHelp(false);
     setEditingRow(null);
+    setLastClassificationUndo(null);
+    setMerchantUndo(null);
     setTallyResult(null);
     setAlertDraft(null);
     setShareText("");
@@ -604,6 +571,7 @@ export default function Home() {
     setAiCatPreview(null);
     setRecoveryKeyShown("");
     setBills([]);
+    setPlan(null);memory.removeItem("undiyal_payday");
     try {
       memory.removeItem("undiyal_upcoming_bills");
     } catch {}
@@ -688,6 +656,7 @@ export default function Home() {
       direction: "credit",
     }));
     setDraftHints(new Map());
+    setMerchantUndo((u) => (u?.kind === "draft" ? null : u));
     setDraft((old) => (append ? [...old, ...withAcct] : withAcct));
     setDraftCredits((old) =>
       append ? [...old, ...credsWithAcct] : credsWithAcct,
@@ -814,7 +783,28 @@ export default function Home() {
     }
   }
 
+  const [exampleLang,setExampleLang]=useState<TalkLang|null>(null)
+  function aiReady(){
+    if(connected())return true
+    window.dispatchEvent(new Event("undiyal-connect"))
+    return false
+  }
+  async function parseEntry(input:string,voice=false){
+    const local=quickExpense(input,todayIST(),voice?"voice":"text")
+    if(local){preview({expenses:[local],transcript:input});return}
+    if(!aiReady())return
+    try{
+      const result=await api<Batch>("text",JSON.stringify({text:input}))
+      if(!result.expenses?.length)throw Error("No expenses")
+      preview(voice?{...result,transcript:input,expenses:result.expenses.map(r=>({...r,source:"voice"}))}:result)
+    }catch(error){
+      if(error instanceof LockedError)throw error
+      setText(input);setQuickMode("text")
+      throw Error("Your words are still here. Check the amount and item, then preview again or use Quick Add.")
+    }
+  }
   async function startVoice(onCategory?: (c:string)=>void,inline=false,question=false,onError?:(message:string)=>void,dictate=false) {
+    if(!aiReady()){onError?.("Enable AI, then tap the microphone again.");return}
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     try {
       const r = new MediaRecorder(stream);
@@ -838,9 +828,7 @@ export default function Home() {
               const spoken=(result.transcript||"").replace(/[.!?]+$/,"").trim();
               if(!spoken)throw Error("No category heard. Please try again.");
               if(question){onCategory(spoken);return}
-              const translations:Record<string,string>={"மளிகை":"Groceries","உணவு":"Food","சாப்பாடு":"Food","பயணம்":"Travel","போக்குவரத்து":"Travel","வாடகை":"Rent","மருத்துவம்":"Health","மருந்து":"Health","பெட்ரோல்":"Fuel","எரிபொருள்":"Fuel","கல்வி":"Education","வாகனம்":"Vehicle & parts","பொழுதுபோக்கு":"Entertainment","கடை":"Shopping","மின்சாரம்":"Bills","maligai":"Groceries","unavu":"Food","vadagai":"Rent","payanam":"Travel"};
-              const match=Object.keys(translations).find(k=>spoken.toLowerCase().includes(k));
-              const proposed=match?translations[match]:allCategories.find(c=>spoken.toLowerCase().includes(c.toLowerCase()))||spoken;
+              const proposed=spokenCategory(spoken,Array.from(allCategories));
               const category=inline?proposed:window.prompt("Confirm the category. Save to remember it for this account.",proposed)?.trim();
               if(category)onCategory(category);
             } catch (e) {
@@ -850,14 +838,12 @@ export default function Home() {
           });
           return;
         }
-        void work(async () =>
-          preview(
-            await api(
-              "voice",
-              await wav(new Blob(parts, { type: r.mimeType })),
-            ),
-          ),
-        );
+        void work(async()=>{
+          const heard=await api<Batch>("category-voice",await wav(new Blob(parts,{type:r.mimeType})))
+          const transcript=heard.transcript?.trim()
+          if(!transcript)throw Error("No speech detected. Try again closer to the microphone.")
+          if(connected())await parseEntry(transcript,true)
+        });
       };
       r.start();
       record(true);
@@ -934,10 +920,31 @@ export default function Home() {
     proposals.forEach((v,k)=>{if(v.size===1)hints.set(k,[...v][0])});
     (saved?setSavedHints:setDraftHints)(hints);
     setAiCatPreview(null);
-    notify(hints.size+" Sarvam merchant suggestions. Select a category to confirm it.");
+    notify(hints.size+" AI merchant suggestions ready. Select a category to confirm it.");
     requestAnimationFrame(()=>{const panel=document.querySelectorAll<HTMLDetailsElement>(".merchantHub");
       const target=saved?panel[0]:panel[panel.length-1];if(target){target.open=true;target.scrollIntoView({block:"nearest"})}});
   }
+
+  const ledgerTotals = useMemo(
+    () => summarizeLedger(rows, accounts, filterAccount, filterFrom, filterTo),
+    [rows, accounts, filterAccount, filterFrom, filterTo],
+  );
+  const summary = ledgerTotals.summary;
+  const categoryTotals: [string, number][] = ledgerTotals.categories;
+  const monthlyTotals: [string, number][] = ledgerTotals.monthly;
+
+  // Transactions the ledger summary could not resolve yet (uncertain refunds,
+  // unmatched card settlements, unmatched transfers). Surfaced so they can be
+  // inspected and classified in the transaction list.
+  const reviewIds = useMemo(
+    () =>
+      new Set<string>([
+        ...(summary.uncertainRefundIds || []),
+        ...(summary.unmatchedSettlementIds || []),
+        ...(summary.unmatchedTransferIds || []),
+      ]),
+    [summary],
+  );
 
   const filteredRows = useMemo(() => {
     const q = filterSearch.trim().toLowerCase();
@@ -950,7 +957,8 @@ export default function Home() {
       if (filterFrom && r.date < filterFrom) return false;
       if (filterTo && r.date > filterTo) return false;
       if (filterCat !== "all" && r.category !== filterCat) return false;
-      if (filterNeedsReview && !r.needsReview) return false;
+      if (filterNeedsReview && !r.needsReview && !(r.id && reviewIds.has(r.id)))
+        return false;
       if (q) {
         const hay = `${r.item} ${r.originalNarration || ""} ${r.category} ${r.reference || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -965,38 +973,8 @@ export default function Home() {
     filterCat,
     filterSearch,
     filterNeedsReview,
+    reviewIds,
   ]);
-
-  const summary = useMemo(
-    () =>
-      computeClientSummary(
-        rows,
-        accounts,
-        filterAccount,
-        filterFrom,
-        filterTo,
-      ),
-    [rows, accounts, filterAccount, filterFrom, filterTo],
-  );
-
-  const categoryTotals = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of filteredRows) {
-      if (r.direction === "credit" || isExcludedCategory(r.category)) continue;
-      m.set(r.category, (m.get(r.category) || 0) + r.paise);
-    }
-    return [...m].sort((a, b) => b[1] - a[1]);
-  }, [filteredRows]);
-
-  const monthlyTotals = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of filteredRows) {
-      if (r.direction === "credit" || isExcludedCategory(r.category)) continue;
-      const ym = r.date.slice(0, 7);
-      m.set(ym, (m.get(ym) || 0) + r.paise);
-    }
-    return [...m].sort((a, b) => b[0].localeCompare(a[0]));
-  }, [filteredRows]);
 
   const allCategories = useMemo(() => {
     const s = new Set<string>([
@@ -1009,6 +987,8 @@ export default function Home() {
       "Health",
       "Shopping",
       "Entertainment",
+      "Investments",
+      "Cash",
       "Other",
       "Self transfer",
       "Credit Bill",
@@ -1059,22 +1039,61 @@ export default function Home() {
     apply={(changes,done)=>{
       setAiCatPreview(null);
       if(!saved){
+        const previousDraft = draft;
         const updated=new Map(changes.flatMap(c=>c.items.map(r=>[r,c.category] as const)));
-        setDraft(old=>old.map(r=>updated.has(r)?{...r,category:updated.get(r)!,needsReview:false,learnCategory:true}:r));done();return;
+        setDraft(old=>old.map(r=>updated.has(r)?{...r,category:updated.get(r)!,needsReview:false,learnCategory:true}:r));
+        done();
+        const rowCount = changes.reduce((n,c)=>n+c.items.length,0);
+        const label = `Applied categories to ${rowCount} draft payment${rowCount===1?"":"s"}`;
+        notify(label + " in this tab.");
+        setMerchantUndo({ kind: "draft", label, previousDraft });
+        return;
       }
       void work(async()=>{
+        const groupCount = changes.length;
+        const rowCount = changes.reduce((n,c)=>n+c.items.length,0);
         const selections=changes.map(({items,category})=>({key:items[0].merchantKey,ids:items.map(r=>r.id),category}));
         const b=await api<Batch>("merchant-category",JSON.stringify({selections}));
-        applyBatch(b); done();
-        notify("Saved "+changes.length+" merchant categories for future imports.");
+        applyBatch(b, { keepMerchantUndo: true });
+        done();
+        const label = `${groupCount} merchant group${groupCount===1?"":"s"} · ${rowCount} payment${rowCount===1?"":"s"}`;
+        if(personal()){
+          notify(`Saved ${groupCount} merchant rule${groupCount===1?"":"s"} for ${rowCount} payment${rowCount===1?"":"s"}. Future matching imports on this device use it.`);
+        }else{
+          notify(`Applied ${groupCount} merchant group${groupCount===1?"":"s"} to ${rowCount} payment${rowCount===1?"":"s"} for this tab. Reload clears it.`);
+        }
+        setMerchantUndo({ kind: "saved", label });
       })
     }}/>;
   }
+  function handleMerchantUndo(){
+    if(!merchantUndo) return;
+    if(merchantUndo.kind === "draft"){
+      setDraft(merchantUndo.previousDraft);
+      setMerchantUndo(null);
+      notify("Draft merchant categories restored.");
+      return;
+    }
+    void work(async()=>{
+      const b=await api<Batch>("merchant-category/undo", JSON.stringify({}));
+      applyBatch(b);
+      notify("Merchant categories undone.");
+    });
+  }
   function finishDuplicateReview(){
     setDraft([]);setDraftCredits([]);setAiCatPreview(null);setImportInfo(null);setKeepDupIdx({});setQuickAddOpen(false);
+    setMerchantUndo(u=>u?.kind==="draft"?null:u);
   }
   const overallBudget = budgets["overall"] || 0;
   const dailyLimitPaise = Math.round(overallBudget / Number(monthEnd(selectedMonth).slice(-2)));
+  const todayISO = todayIST();
+  const spentTodayPaise = Math.max(0, ledgerTotals.daily[todayISO] || 0);
+  const reviewPaymentCount = rows.filter(
+    (r) =>
+      r.direction !== "credit" &&
+      (r.needsReview || r.category === "Other") &&
+      r.merchantKey,
+  ).length;
   const acctName = (id?: string) =>
     accounts.find((a) => a.id === (id || "default"))?.name || "Default Account";
 
@@ -1186,7 +1205,13 @@ export default function Home() {
   }
 
   if (!setup.onboarded) {
-    return <Onboarding initial={setup} onComplete={completeSetup} />;
+    return (
+      <Onboarding
+        initial={setup}
+        onComplete={completeSetup}
+        onExample={startExample}
+      />
+    );
   }
 
   return (
@@ -1389,9 +1414,24 @@ export default function Home() {
       ) : null}
 
       <main className="bento-main">
-        {note ? (
-          <div className="badge badge-ok" role="status" style={{ alignSelf: "flex-start" }}>
-            {note}
+        {note || merchantUndo ? (
+          <div className="inline-row" style={{ alignSelf: "flex-start" }}>
+            {note ? (
+              <div className="badge badge-ok" role="status">
+                {note}
+              </div>
+            ) : null}
+            {merchantUndo ? (
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                disabled={busy}
+                title={merchantUndo.label ? `Undo: ${merchantUndo.label}` : undefined}
+                onClick={handleMerchantUndo}
+              >
+                Undo merchant change
+              </button>
+            ) : null}
           </div>
         ) : null}
         {error ? (
@@ -1400,7 +1440,6 @@ export default function Home() {
           </div>
         ) : null}
 
-        {(!rows.length || section==="overview") && <MoneyLab key={selectedMonth} month={selectedMonth} rows={rows} limit={overallBudget} income={monthlyIncomePaise(setup)} language={setup.talkLang}/>}
         {!rows.length ? (
           <section className="empty-home" aria-labelledby="empty-title">
             <div className="empty-hero">
@@ -1432,123 +1471,149 @@ export default function Home() {
                 <button
                   type="button"
                   className="btn-ghost"
+                  disabled={busy}
+                  onClick={() => void work(() => startExample())}
+                >
+                  <ReceiptText size={16} /> {t("empty.exampleCta")}
+                </button>
+              </div>
+              <p className="hero-sub empty-example-note">
+                {t("empty.exampleNote")}
+              </p>
+              <p className="hero-sub empty-privacy-note">
+                {t("empty.privacy")}
+              </p>
+              <div className="empty-secondary-actions">
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
                   onClick={() => {
                     setTourOnFinish(null);
                     setShowTour(true);
                   }}
                 >
-                  <Compass size={16} /> {t("empty.tourCta")}
+                  <Compass size={15} /> {t("empty.tourCta")}
                 </button>
               </div>
             </div>
-            <div className="empty-grid">
-              <div className="empty-card">
-                <h2 className="empty-card-title">{t("empty.tipHeading")}</h2>
-                <ul className="empty-tips">
-                  <li>{t("empty.tip1")}</li>
-                  <li>{t("empty.tip2")}</li>
-                  <li>{t("empty.tip3")}</li>
-                </ul>
-              </div>
-              <div className="empty-card">
-                <h2 className="empty-card-title">{t("empty.checklistTitle")}</h2>
-                <dl className="setup-checklist">
-                  <div>
-                    <dt>{t("empty.checklistIncome")}</dt>
-                    <dd>
-                      {setup.incomePaise > 0
-                        ? setup.incomeCycle === "daily"
-                          ? `${formatINR(setup.incomePaise)} / ${t("onboard.daily")} · ${formatINR(monthlyIncomePaise(setup))}`
-                          : formatINR(monthlyIncomePaise(setup))
-                        : t("empty.checklistNoIncome")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t("empty.checklistLanguage")}</dt>
-                    <dd>
-                      {UI_LANGS.find((l) => l.code === setup.language)?.label ||
-                        setup.language}
-                      {setup.talkLang !== setup.language
-                        ? ` · ${TALK_LANG_LABELS[setup.talkLang]}`
-                        : ""}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{t("empty.checklistTour")}</dt>
-                    <dd>
-                      {setup.tourDone
-                        ? t("empty.checklistTourDone")
-                        : t("empty.checklistTourNo")}
-                    </dd>
-                  </div>
-                </dl>
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  onClick={() => {
-                    setToolTab("setup");
-                    setShowTools(true);
-                  }}
-                >
-                  <SlidersHorizontal size={14} /> {t("empty.setupCta")}
-                </button>
-              </div>
-            </div>
+            <details className="empty-more">
+              <summary>{t("empty.tipHeading")}</summary>
+              <ul className="empty-tips">
+                <li>{t("empty.tip1")}</li>
+                <li>{t("empty.tip2")}</li>
+                <li>{t("empty.tip3")}</li>
+              </ul>
+            </details>
           </section>
         ) : (
           <>
-            {example && <section style={{borderRadius:18,padding:"18px 22px",background:"#103734",color:"white",display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
-  <div><small style={{color:"#baf6d9"}}>FICTIONAL STATEMENT · NO KEY NEEDED</small>
-  <h2 style={{color:"white",margin:"6px 0"}}>{rows.some(r=>r.category==="Other")?"One shop, 21 payments":"Review your spending"}</h2>
-  <span>Choose a category below and save, then explore Insights. Live AI is optional.</span></div>
-  <a style={{color:"#baf6d9"}} href="/undiyal/">Start a blank session →</a></section>}
-  {merchantPanel(rows, true)}
+            {example ? (
+              <section className="example-banner" aria-label={t("ui.example")}>
+                <div>
+                  <small>{t("example.badge")}</small>
+                  <h2>
+                    {rows.some((r) => r.category === "Other")
+                      ? t("example.title")
+                      : t("example.titleReview")}
+                  </h2>
+                  <span>{t("example.note")}</span>
+                </div>
+                <a href="/undiyal/">{t("example.blank")} →</a>
+              </section>
+            ) : null}
 
             {section === "overview" ? (
-              <section aria-label={t("nav.overview")} className="section-stack">
-                {setup.onboarded ? (
-                  <DailyPlanCard
-                    setup={setup}
-                    rows={rows.filter(
-                      (r) =>
-                        filterAccount === "all" ||
-                        (r.accountId || "default") === filterAccount,
-                    )}
+              <section
+                aria-label={t("nav.overview")}
+                className="section-stack home-overview"
+              >
+                <div className="home-top-grid">
+                  <HomeSummaryCard
+                    summary={summary}
                     overallBudget={overallBudget}
+                    monthLabel={formatMonthLabel(selectedMonth)}
+                    todayISO={todayISO}
                     selectedMonth={selectedMonth}
-                    todayISO={todayIST()}
+                    dailyLimitPaise={dailyLimitPaise}
+                    spentTodayPaise={spentTodayPaise}
+                    onViewTransactions={() => setSection("transactions")}
+                    onViewInsights={() => setSection("insights")}
+                    onReview={() => {
+                      setFilterNeedsReview(true);
+                      setFilterCat("all");
+                      setFilterSearch("");
+                      setSection("transactions");
+                    }}
+                    onOpenBudgets={() => {
+                      setToolTab("budgets");
+                      setShowTools(true);
+                    }}
                     t={t}
                   />
-                ) : null}
-                <HeroBentoRow
-                  rows={rows.filter(r=>(filterAccount==="all"||(r.accountId||"default")===filterAccount)&&(!filterFrom||r.date>=filterFrom)&&(!filterTo||r.date<=filterTo))}
-                  summary={summary}
-                  overallBudget={overallBudget}
-                  selectedMonth={selectedMonth}
-                  todayISO={todayIST()}
+                  <ActionableInsightCard
+                    summary={summary}
+                    categoryTotals={categoryTotals}
+                    overallBudget={overallBudget}
+                    reviewPaymentCount={reviewPaymentCount}
+                    month={selectedMonth}
+                    todayISO={todayISO}
+                    onReview={() => {
+                      setFilterNeedsReview(true);
+                      setFilterCat("all");
+                      setFilterSearch("");
+                      setSection("transactions");
+                    }}
+                    onOpenBudgets={() => {
+                      setToolTab("budgets");
+                      setShowTools(true);
+                    }}
+                    onViewInsights={() => setSection("insights")}
+                    onViewCategory={(category) => {
+                      setFilterCat(category);
+                      setFilterSearch("");
+                      setFilterNeedsReview(false);
+                      setSection("transactions");
+                    }}
+                    onAddExpense={() => {
+                      setQuickMode("manual");
+                      setQuickAddOpen(true);
+                    }}
+                    t={t}
+                  />
+                </div>
+                {selectedMonth===todayISO.slice(0,7)&&filterAccount==="all"&&<Payday
+                  today={todayISO} rows={rows} bills={bills} monthly={monthlyIncomePaise(setup)}
+                  daily={setup.incomeCycle==="daily"?setup.incomePaise:0}
+                  tamil={setup.language==="ta"} plan={plan}
+                  save={next=>{
+                    setPlan(next)
+                    if(next)memory.setItem("undiyal_payday",JSON.stringify(next))
+                    else memory.removeItem("undiyal_payday")
+                  }}
+                />}
+                <UpcomingBillsCard
+                  className="home-upcoming"
+                  bills={bills}
+                  onAddBill={addBill}
+                  onMarkPaid={markBillPaid}
+                  t={t}
                 />
                 <div className="bento-grid-12">
                   <DailyBurnChart
                     rows={filteredRows}
                     selectedMonth={selectedMonth}
                     dailyLimitPaise={dailyLimitPaise}
+                    dailyNet={ledgerTotals.daily}
                   />
-                  <CategoryCapsCard categoryTotals={categoryTotals} budgets={budgets} />
-                </div>
-                <div className="inline-row">
-                  <button type="button" onClick={() => setSection("insights")}>
-                    See insights &amp; ways to save <ArrowRight size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => setSection("transactions")}
-                  >
-                    View transactions
-                  </button>
+                  <CategoryCapsCard
+                    categoryTotals={categoryTotals}
+                    budgets={budgets}
+                  />
                 </div>
               </section>
             ) : null}
+
+            {merchantPanel(rows, true)}
 
             {section === "insights" ? (
               <>
@@ -1601,6 +1666,38 @@ export default function Home() {
                 Your Transactions ({sorted.length})
               </h3>
               <div className="inline-row">
+                {lastClassificationUndo ? (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    disabled={busy}
+                    title={`Restore the previous classification for ${lastClassificationUndo.label}`}
+                    onClick={() => {
+                      const undo = lastClassificationUndo;
+                      const current = rows.find((r) => r.id === undo.id);
+                      if (!current) {
+                        setLastClassificationUndo(null);
+                        notify("That transaction is no longer available to undo.");
+                        return;
+                      }
+                      void work(async () => {
+                        const b = await api(
+                          "expenses/update",
+                          JSON.stringify({
+                            ...current,
+                            ...undo.patch,
+                            learnRule: false,
+                          }),
+                        );
+                        applyBatch(b);
+                        setLastClassificationUndo(null);
+                        notify("Previous classification restored.");
+                      });
+                    }}
+                  >
+                    Undo classification
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   className="btn-ghost btn-sm"
@@ -1683,6 +1780,26 @@ export default function Home() {
                                 Review
                               </span>
                             ) : null}
+                            <div
+                              title={r.meaning ? "Manually classified" : undefined}
+                              style={{ marginTop: 4, fontSize: 11, color: "var(--ink-muted)" }}
+                            >
+                              {meaningLabel(meaningOf(r))}
+                              {r.meaning ? " · Manual" : ""}
+                              {r.needsReview || (r.id && reviewIds.has(r.id)) ? (
+                                <span
+                                  className="badge"
+                                  style={{ marginLeft: 6 }}
+                                  title={
+                                    r.needsReview
+                                      ? "Category needs review"
+                                      : "Unresolved payment match needs review"
+                                  }
+                                >
+                                  Needs review
+                                </span>
+                              ) : null}
+                            </div>
                           </td>
                           <td>
                             <small style={{ color: "var(--ink-secondary)" }}>
@@ -1713,6 +1830,7 @@ export default function Home() {
                                   className="btn-ghost btn-icon"
                                   aria-label="Edit transaction"
                                   onClick={() => {
+                                    setLastClassificationUndo(null);
                                     setEditingRow(r);
                                     setLearnRuleOnEdit(true);
                                   }}
@@ -1754,6 +1872,26 @@ export default function Home() {
                         <small style={{ color: "var(--ink-muted)" }}>
                           {r.category} · {r.date}
                         </small>
+                        <div
+                          title={r.meaning ? "Manually classified" : undefined}
+                          style={{ fontSize: 11, color: "var(--ink-muted)" }}
+                        >
+                          {meaningLabel(meaningOf(r))}
+                          {r.meaning ? " · Manual" : ""}
+                          {r.needsReview || (r.id && reviewIds.has(r.id)) ? (
+                            <span
+                              className="badge"
+                              style={{ marginLeft: 6 }}
+                              title={
+                                r.needsReview
+                                  ? "Category needs review"
+                                  : "Unresolved payment match needs review"
+                              }
+                            >
+                              Needs review
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                       <div style={{ textAlign: "right" }}>
                         <div
@@ -1813,6 +1951,25 @@ export default function Home() {
                     }
                   />
                 </div>
+                <label className="stack" style={{ gap: 4 }}>
+                  <small style={{ color: "var(--ink-muted)" }}>Meaning</small>
+                  <select
+                    aria-label="Transaction meaning"
+                    value={editingRow.meaning || ""}
+                    onChange={(e) =>
+                      setEditingRow((x) =>
+                        x ? { ...x, meaning: e.target.value || undefined } : x,
+                      )
+                    }
+                  >
+                    <option value="">Auto (from category)</option>
+                    {MONEY_MEANINGS.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <div className="inline-row">
                   <button type="button" onClick={()=>recording?recorder.current?.stop():work(()=>startVoice(category=>setEditingRow(x=>x?.id===editingRow.id?{...x,category}:x)))}>{recording?"Stop":"Speak category"}</button>
                   <label className="check-lbl">
@@ -1827,15 +1984,38 @@ export default function Home() {
                     type="button"
                     onClick={() =>
                       work(async () => {
-                        applyBatch(
-                          await api(
-                            "expenses/update",
-                            JSON.stringify({
-                              ...editingRow,
-                              learnRule: learnRuleOnEdit,
-                            }),
-                          ),
+                        const previous = editingRow.id
+                          ? rows.find((r) => r.id === editingRow.id)
+                          : undefined;
+                        const saved = await api(
+                          "expenses/update",
+                          JSON.stringify({
+                            ...editingRow,
+                            learnRule: learnRuleOnEdit,
+                          }),
                         );
+                        applyBatch(saved);
+                        const savedRow =
+                          (saved.expenses || []).find(
+                            (r) => r.id === editingRow.id,
+                          ) || editingRow;
+                        if (
+                          previous &&
+                          editingRow.id &&
+                          (previous.category !== savedRow.category ||
+                            (previous.meaning || "") !==
+                              (savedRow.meaning || ""))
+                        ) {
+                          setLastClassificationUndo({
+                            id: editingRow.id,
+                            patch: {
+                              category: previous.category,
+                              meaning: previous.meaning || undefined,
+                              needsReview: previous.needsReview,
+                            },
+                            label: editingRow.item || "transaction",
+                          });
+                        }
                         setEditingRow(null);
                       })
                     }
@@ -1853,50 +2033,6 @@ export default function Home() {
               </div>
             ) : null}
           </div>
-
-          <UpcomingBillsCard
-            bills={bills}
-            onAddBill={(title, paise, dueDate) =>
-              saveBills([
-                ...bills,
-                {
-                  id: "b_" + Date.now(),
-                  title,
-                  category: "Bills",
-                  paise,
-                  dueDate,
-                },
-              ])
-            }
-            onMarkPaid={(bill) =>
-              work(async () => {
-                const b = await api(
-                  "expenses",
-                  JSON.stringify({
-                    expenses: [
-                      {
-                        accountId:
-                          filterAccount === "all" ? "default" : filterAccount,
-                        item: bill.title,
-                        category: bill.category,
-                        date: todayIST(),
-                        paise: bill.paise,
-                        direction: "debit",
-                        source: "manual",
-                      },
-                    ],
-                  }),
-                );
-                applyBatch(b);
-                saveBills(
-                  bills.map((x) =>
-                    x.id === bill.id ? { ...x, paid: true } : x,
-                  ),
-                );
-                notify(`Marked "${bill.title}" paid and saved to ledger.`);
-              })
-            }
-          />
               </section>
             ) : null}
 
@@ -2109,8 +2245,8 @@ export default function Home() {
                   {(
                     [
                       ["manual", "Quick Add", Plus],
-                      ["text", "Sarvam Text", Type],
-                      ["voice", "Sarvam Voice", Mic],
+                      ["text", "Text", Type],
+                      ["voice", "Voice", Mic],
                       ["import", "Import CSV/PDF", Upload],
                     ] as const
                   ).map(([k, lbl, Icon]) => (
@@ -2167,7 +2303,12 @@ export default function Home() {
                         setMAmt("");
                         setQuickAddOpen(false);
                         if (rows.length === 0) setSection("insights");
-                        notify("Expense saved.");
+                        notify(
+                          "Expense saved." +
+                            (b.duplicatesSkipped
+                              ? ` ${b.duplicatesSkipped} duplicate(s) skipped.`
+                              : ""),
+                        );
                       });
                     }}
                   >
@@ -2218,8 +2359,9 @@ export default function Home() {
                   </form>
                 ) : quickMode === "text" ? (
                   <div className="stack">
-                    <small>Dictate sends up to 25 seconds of audio to Sarvam. Check the text before previewing.</small>
-                    <button type="button" disabled={busy} onClick={()=>{if(recording){recorder.current?.stop();return} void work(async()=>{if(!connected())throw Error("Set Optional AI key before dictating.");await startVoice(undefined,false,false,undefined,true)})}}>{recording?"Stop dictation":"Dictate expense"}</button>
+                    <small>Try “I spent fifty rupees on tea today.” Simple purchases work offline. Other descriptions need AI.</small>
+                    <small>Dictate sends up to 25 seconds of audio to Sarvam AI for transcription. Check the text before previewing.</small>
+                    <button type="button" disabled={busy} onClick={()=>{if(recording){recorder.current?.stop();return} void work(async()=>{await startVoice(undefined,false,false,undefined,true)})}}>{recording?"Stop dictation":"Dictate expense"}</button>
                     <textarea disabled={recording}
                       aria-label="Expense description"
                       placeholder="Chai ₹20, petrol ₹500 aur lunch ₹180"
@@ -2231,7 +2373,7 @@ export default function Home() {
                       disabled={recording || busy || !text.trim()}
                       onClick={() =>
                         work(async () =>
-                          preview(await api("text", JSON.stringify({ text }))),
+                          parseEntry(text),
                         )
                       }
                     >
@@ -2240,11 +2382,18 @@ export default function Home() {
                   </div>
                 ) : quickMode === "voice" ? (
                   <div className="stack" style={{ textAlign: "center", padding: "18px 0" }}>
+                    <label>Example language
+                      <select value={exampleLang||setup.talkLang} onChange={e=>setExampleLang(e.target.value as TalkLang)}>
+                        {Object.entries(TALK_LANG_LABELS).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+                      </select>
+                    </label>
+                    <strong>{voiceExamples[exampleLang||setup.talkLang]}</strong>
+                    <small>Speech is detected automatically. Enable AI before recording, then check the preview before saving.</small>
                     <AudioLines size={32} style={{ margin: "auto" }} />
                     <p className="hero-sub">
                       {recording
                         ? "Listening… Tap Stop when finished."
-                        : "Speak in English, Hindi, or Tamil (up to 25s)."}
+                        : "Speak your expense in any supported language (up to 25s)."}
                     </p>
                     <button
                       type="button"
@@ -2437,15 +2586,15 @@ export default function Home() {
                     disabled={busy}
                     onClick={() => work(() => openAiCategorizePreview("draft"))}
                   >
-                    Ask Sarvam AI to categorize unresolved
+                    Suggest categories with AI
                   </button>
                 </div>
 
                 {aiCatPreview && aiCatPreview.target === "draft" ? (
                   <div className="card-sub stack">
-                    <b>Sarvam 105B Consent Preview</b>
+                    <b>AI categorization preview</b>
                     <small>
-                      Only deduplicated, non-personal merchant hints will be sent.
+                      Only checked, deduplicated, non-personal merchant hints will be sent to Sarvam AI for category suggestions.
                     </small>
                     {aiCatPreview.candidates.length === 0 && <p>No safe merchant hints found. Assign a category locally for these rows.</p>}
                     {aiCatPreview.candidates.map((c) => (
@@ -2477,7 +2626,7 @@ export default function Home() {
                         }
                         onClick={() => work(sendAiCategorize)}
                       >
-                        Send to Sarvam 105B
+                        Send selected hints to Sarvam AI
                       </button>
                       <button
                         type="button"
@@ -2537,7 +2686,7 @@ export default function Home() {
                         }
                       />
                       </details>
-                      <button type="button" title="Send category audio to Sarvam" onClick={()=>recording?recorder.current?.stop():work(()=>startVoice(category=>{setAiCatPreview(null);setDraft(old=>old.map(x=>x===r?{...x,category,learnCategory:true,needsReview:false}:x))}))}>{recording?"Stop":"Speak category"}</button>
+                      <button type="button" title="Send category audio to Sarvam AI for speech recognition" onClick={()=>recording?recorder.current?.stop():work(()=>startVoice(category=>{setAiCatPreview(null);setDraft(old=>old.map(x=>x===r?{...x,category,learnCategory:true,needsReview:false}:x))}))}>{recording?"Stop":"Speak category"}</button>
                       {r.learnCategory && <label><input type="checkbox" checked onChange={()=>setDraft(old=>old.map(x=>x===r?{...x,learnCategory:false}:x))}/>Remember on save</label>}
                       </div>
                       <input
@@ -2615,6 +2764,7 @@ export default function Home() {
                       setDraftCredits([]);
                       setImportInfo(null);
                       setPendingSpreadsheet(null);
+                      setMerchantUndo(u=>u?.kind==="draft"?null:u);
                     }}
                   >
                     Cancel
@@ -2650,6 +2800,7 @@ export default function Home() {
                         setPendingSpreadsheet(null);
                         setText("");
                         setQuickAddOpen(false);
+                        setLastClassificationUndo(null);
                         if (rows.length === 0) {
                           const month = toSave.map(r => r.date.slice(0,7)).sort().at(-1);
                           if (month) {
@@ -2659,7 +2810,14 @@ export default function Home() {
                           }
                           setSection("insights");
                         }
-                        notify("Saved for this session.");
+                        notify(
+                          (personal()
+                            ? "Saved to encrypted vault."
+                            : "Saved for this session.") +
+                            (b.duplicatesSkipped
+                              ? ` ${b.duplicatesSkipped} duplicate(s) skipped.`
+                              : ""),
+                        );
                       })
                     }
                   >
@@ -2725,6 +2883,18 @@ export default function Home() {
               await api("budgets", JSON.stringify({ key, paise })),
             ),
           )
+        }
+        learningPanel={
+          <MoneyLab
+            key={selectedMonth}
+            month={selectedMonth}
+            rows={rows}
+            limit={overallBudget}
+            income={plan?.kind==="monthly"?(planPaise(plan.income)??0):monthlyIncomePaise(setup)}
+            reserve={plan?.kind==="monthly"?plan.reserve:"0"}
+            unpaid={selectedMonth===todayISO.slice(0,7)?unpaidBefore(bills,monthEnd(selectedMonth)+"~"):0}
+            language={setup.talkLang}
+          />
         }
         reviewCount={reviewCount} reviewPanel={merchantPanel(rows,true)} ruleLabel={key => ruleLabels.get(key) || (key.startsWith("account:") ? "Saved merchant" : key)}
         rules={rules}

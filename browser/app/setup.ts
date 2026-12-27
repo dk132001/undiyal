@@ -143,7 +143,10 @@ export function planForToday(
 }
 
 export function rupeesToPaise(value: string): number {
-  const n = Number(String(value).trim());
+  const raw=String(value).trim()
+  if(!/^(?:\d{1,10}|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d{1,2})?$/.test(raw))return 0
+  const n=Number(raw.replace(/,/g,""))
+  if(n>=1e10)return 0
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.round(n * 100);
 }
