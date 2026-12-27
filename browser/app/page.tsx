@@ -3,7 +3,7 @@ import {Payday,readPlan,type Plan} from "./components/Payday"
 import {unpaidBefore,paise as planPaise} from "./afford"
 import {MoneyLab} from "./components/MoneyLab"
 import {personal} from "./vaultControl"
-import {connected, hostedAI} from "./browser"
+import {connected} from "./browser"
 import {sessionFetch,memory} from "./browser";
 import {SpendingReview} from "./components/SpendingReview";
 import {SavingsCoach} from "./components/SavingsCoach";
@@ -800,6 +800,7 @@ export default function Home() {
     }catch(error){
       if(error instanceof LockedError)throw error
       setText(input);setQuickMode("text")
+      if(error instanceof Error && /429|limit reached/i.test(error.message))throw Error("AI limit reached. Your words are still here. Use Quick Add to enter the amount manually.")
       throw Error("Your words are still here. Check the amount and item, then preview again or use Quick Add.")
     }
   }
