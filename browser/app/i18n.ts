@@ -217,7 +217,7 @@ const en = {
     "Reset everything? All transactions, budgets, accounts, rules and setup will be erased. This cannot be undone.",
   "setup.resetDone": "All data reset. Starting setup again.",
   "home.title": "This month at a glance",
-  "home.confirmed": "Confirmed spending",
+  "home.confirmed": "Total spending",
   "home.confirmedNote": "Purchases minus matched refunds",
   "home.leftBudget": "Left in monthly limit",
   "home.overBudget": "Over monthly limit",
@@ -241,7 +241,7 @@ const en = {
   "home.insight": "One thing to act on",
   "home.reviewTitle": "{n} payment(s) need a category",
   "home.reviewBody":
-    "Confirm these payments so your spending total is complete.",
+    "These payments are included in spending. Choose categories to improve the breakdown.",
   "home.reviewAction": "Review payments",
   "home.overBudgetTitle": "You are over your limit",
   "home.overBudgetBody":
@@ -498,7 +498,7 @@ const ta: Dict = {
     "எல்லாவற்றையும் மீட்டமைக்கவா? அனைத்து பரிவர்த்தனைகள், பட்ஜெட்டுகள், கணக்குகள், விதிகள் மற்றும் அமைப்பு அழிக்கப்படும். இதைத் திரும்பப் பெற முடியாது.",
   "setup.resetDone": "எல்லா தரவும் மீட்டமைக்கப்பட்டது. அமைப்பு மீண்டும் தொடங்குகிறது.",
   "home.title": "இந்த மாதம் ஒரு பார்வையில்",
-  "home.confirmed": "உறுதிசெய்த செலவு",
+  "home.confirmed": "மொத்த செலவு",
   "home.confirmedNote": "கொள்முதல்கள் கழித்து பொருந்திய பணத்திருப்பிகள்",
   "home.leftBudget": "மாத வரம்பில் மீதம்",
   "home.overBudget": "மாத வரம்பை மீறியது",
@@ -522,7 +522,7 @@ const ta: Dict = {
   "home.insight": "செய்ய வேண்டிய ஒரு விஷயம்",
   "home.reviewTitle": "{n} பணப் பரிவர்த்தனைக்கு வகை தேவை",
   "home.reviewBody":
-    "உங்கள் செலவுத் தொகை முழுமையாக இவற்றை உறுதிசெய்யுங்கள்.",
+    "இந்தத் தொகைகள் செலவில் சேர்க்கப்பட்டுள்ளன. வகைகளைத் தேர்வு செய்யவும்.",
   "home.reviewAction": "பணப் பரிவர்த்தனைகளை மதிப்பாய்வு செய்",
   "home.overBudgetTitle": "உங்கள் வரம்பை மீறியுள்ளீர்கள்",
   "home.overBudgetBody":

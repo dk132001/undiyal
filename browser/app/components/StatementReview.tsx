@@ -17,7 +17,7 @@ export function StatementReview({rows, credits}:{rows:Row[];credits:Row[]}) {
  const peak=ranked(months)[0];
  return <div style={{lineHeight:1.6,fontSize:13}}>
  <strong>{rows.length} withdrawals · {money(withdrawals)}</strong> · {credits.length} deposits · {money(credits.reduce((s,r)=>s+r.paise,0))}
- <div>{rows.length-pending} classified · {pending-unknown} suggested · {unknown} uncategorized</div>
+ <div>{rows.length-pending} classified · {pending-unknown} to verify · {unknown} awaiting category</div>
  {peak && <div>Highest withdrawals · {peak[0]} · {money(peak[1])}</div>}
  <details><summary>Category totals before review</summary>{ranked(cats).map(([c,v])=><div key={c}>{c} · {money(v)}</div>)}</details>
  </div>

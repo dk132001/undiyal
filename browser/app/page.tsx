@@ -8,6 +8,7 @@ import {sessionFetch,memory} from "./browser";
 import {SpendingReview} from "./components/SpendingReview";
 import {SavingsCoach} from "./components/SavingsCoach";
 import { MerchantReview } from "./components/MerchantReview";
+import { learnedAliases } from "./localHint";
 import { classifyStatement } from "./kanakku";
 import { StatementReview } from "./components/StatementReview";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -493,7 +494,20 @@ export default function Home() {
 
   // First-run setup: income is a plan, never a ledger transaction. After the
   // wizard the quick tour opens once; its final CTA starts the chosen method.
+  function pickStatement(){
+    const input=document.createElement("input");
+    input.type="file";
+    input.accept=".csv,.pdf,.xlsx,.xls,.png,.jpg,.jpeg,.webp";
+    input.multiple=true;
+    const result=new Promise<File[]>((resolve)=>{
+      input.onchange=()=>resolve(Array.from(input.files||[]));
+      input.oncancel=()=>resolve([]);
+    });
+    input.click();
+    return result;
+  }
   async function completeSetup(payload: SetupPayload, action: OnboardingAction) {
+    const picked=action==="import"?pickStatement():null;
     const b = await api<Batch>("setup", JSON.stringify(payload));
     applyBatch(b, { pickAccount: true });
     setSetup(normalizeSetup(b.setup || payload));
@@ -505,6 +519,7 @@ export default function Home() {
     if (action === "import" || action === "manual") {
       setQuickMode(action);
       setQuickAddOpen(true);
+      if(picked){const files=await picked;if(files.length)await work(()=>handleFiles(files))}
     }
   }
 
@@ -756,12 +771,12 @@ export default function Home() {
     preview(b, payload, append, forceImport);
   }
 
-  async function handleFiles(files: FileList) {
+  async function handleFiles(files: FileList | File[]) {
     const list = Array.from(files);
     for (let i = 0; i < list.length; i++) {
       const f = list[i];
       try {
-        await processOneFile(f, undefined, undefined, i > 0);
+        await processOneFile(f, undefined, undefined, i > 0, true);
       } catch (e) {
         const msg = e instanceof Error ? e.message : "";
         if (
@@ -774,7 +789,7 @@ export default function Home() {
             msg:
               msg === "INCORRECT_PDF_PASSWORD"
                 ? "Incorrect PDF password. Try again (password is never stored)."
-                : `Enter local password for ${f.name} (never stored):`,
+                : `Unlock this PDF on your device. Password is never saved.`,
           });
           return;
         }
@@ -873,8 +888,8 @@ export default function Home() {
       cappedCount: number;
     }>("ai/categorize/preview", JSON.stringify({ items }));
     const checked: Record<string, boolean> = {};
-    res.candidates.forEach((c) => {
-      checked[c.hintId] = true;
+    res.candidates = res.candidates.filter(c=>!c.hint.startsWith("unknown ")); res.candidates.forEach((c) => {
+      checked[c.hintId] = false;
     });
     setAiCatChecked(checked);
     setAiCatPreview({
@@ -1026,8 +1041,9 @@ export default function Home() {
   const duplicateSet=new Set(flaggedDupIndices);
   const matchedSaved = !flaggedDupIndices.length ? [] : rows.filter(r=>r.id && r.direction!=="credit" && draft.some((d,i)=>duplicateSet.has(i)&&d.date===r.date&&d.paise===r.paise&&d.merchantKey===r.merchantKey&&findDuplicateCandidates([r],[d])[0].isDuplicate));
   const allSaved=combinedDraft.length>0 && flaggedDupIndices.length===combinedDraft.length && dupCandidates.every(c=>c.reason.startsWith("Matches saved"));
+  const learned=learnedAliases(rows,rules,merchantTitle);
   function merchantPanel(items:Row[],saved:boolean){
-    return <MerchantReview example={example} rows={items} saved={saved} busy={busy} recording={recording} title={merchantTitle}
+    return <MerchantReview learned={learned} persistent={personal()} example={example} rows={items} saved={saved} busy={busy} recording={recording} title={merchantTitle}
     language={setup.talkLang} suggestions={saved?savedHints:draftHints}
     create={async(name,kind)=>{
       const b=await api<Batch>("category-types",JSON.stringify({name,kind}));
@@ -1453,6 +1469,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => {
+                    void pickStatement().then(files=>{if(files.length)void work(()=>handleFiles(files))});
                     setQuickMode("import");
                     setQuickAddOpen(true);
                   }}
@@ -2416,7 +2433,7 @@ export default function Home() {
                   </div>
                 ) : (
                   <div className="stack">
-                    <div className="inline-row">
+                    <details><summary>Advanced import settings</summary><div className="inline-row">
                       <select
                         aria-label="Date order"
                         value={dateOrder}
@@ -2436,7 +2453,7 @@ export default function Home() {
                         Allow unsigned positive expenses
                       </label>
                     </div>
-                    <input
+                    </details><input
                       disabled={busy}
                       aria-label="Bank statement"
                       type="file"
@@ -2445,7 +2462,7 @@ export default function Home() {
                       onChange={(e) => {
                         const fl = e.target.files;
                         if (fl && fl.length > 0) {
-                          void work(async () => handleFiles(fl));
+                          void work(async () => handleFiles(Array.from(fl)));
                         }
                         e.target.value = "";
                       }}
@@ -2453,7 +2470,7 @@ export default function Home() {
                     {pendingPdf ? (
                       <form
                         className="card-sub stack"
-                        autoComplete="on"
+                        autoComplete="off"
                         onSubmit={(e) => {
                           e.preventDefault();
                           void work(async () => {
@@ -2462,25 +2479,16 @@ export default function Home() {
                             setPdfPassword("");
                             setShowPdfPass(false);
                             setPendingPdf(null);
-                            await processOneFile(f, pw);
+                            await processOneFile(f, pw, undefined, false, true);
                           });
                         }}
                       >
                         <small>{pendingPdf.msg}</small>
-                        <input
-                          type="text"
-                          name="username"
-                          autoComplete="username"
-                          value={pendingPdf.file.name}
-                          readOnly
-                          className="sr-only"
-                          style={{ display: "none" }}
-                        />
                         <div className="inline-row">
                           <input
                             type={showPdfPass ? "text" : "password"}
                             name="password"
-                            autoComplete="current-password"
+                            autoComplete="off"
                             placeholder="PDF password"
                             value={pdfPassword}
                             onChange={(e) => setPdfPassword(e.target.value)}
@@ -2491,16 +2499,6 @@ export default function Home() {
                             onClick={() => setShowPdfPass((v) => !v)}
                           >
                             {showPdfPass ? "Hide" : "Show"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost btn-sm"
-                            disabled={!pdfPassword}
-                            onClick={() =>
-                              void navigator.clipboard?.writeText(pdfPassword)
-                            }
-                          >
-                            Copy
                           </button>
                           <button type="submit" disabled={busy || !pdfPassword}>
                             Unlock PDF
@@ -2562,7 +2560,7 @@ export default function Home() {
                   {!matchedSaved.some(r=>r.needsReview||r.category==="Other") && <p>No unresolved matching withdrawals remain.</p>}
                   <button type="button" onClick={finishDuplicateReview}>Done</button>
                 </div> : <>
-                {importInfo && merchantPanel(draft.filter((_,i)=>!duplicateSet.has(i)),false)}
+
                 {importInfo && <StatementReview rows={draft} credits={draftCredits} />}
                 {importInfo?.balanceCheck ? (
                   <div>
@@ -2585,9 +2583,9 @@ export default function Home() {
                     type="button"
                     className="btn-ghost btn-sm"
                     disabled={busy}
-                    onClick={() => work(() => openAiCategorizePreview("draft"))}
+                    onClick={() => void work(() => openAiCategorizePreview("draft"))}
                   >
-                    Suggest categories with AI
+                    Review optional Sarvam AI request
                   </button>
                 </div>
 
@@ -2595,7 +2593,7 @@ export default function Home() {
                   <div className="card-sub stack">
                     <b>AI categorization preview</b>
                     <small>
-                      Only checked, deduplicated, non-personal merchant hints will be sent to Sarvam AI for category suggestions.
+                      Select generic clues to send to Sarvam AI. Nothing is sent until you confirm.
                     </small>
                     {aiCatPreview.candidates.length === 0 && <p>No safe merchant hints found. Assign a category locally for these rows.</p>}
                     {aiCatPreview.candidates.map((c) => (
@@ -2625,7 +2623,7 @@ export default function Home() {
                             (c) => !aiCatChecked[c.hintId],
                           )
                         }
-                        onClick={() => work(sendAiCategorize)}
+                        onClick={() => {if(aiReady())void work(sendAiCategorize)}}
                       >
                         Send selected hints to Sarvam AI
                       </button>
@@ -2662,6 +2660,9 @@ export default function Home() {
                   </div>
                 ) : null}
 
+                {importInfo && merchantPanel(draft.filter((_,i)=>!duplicateSet.has(i)),false)}
+                <details open={!importInfo || undefined}>
+                <summary>{importInfo ? "Individual payments ("+draft.length+") · edit dates or amounts" : "Review entries"}</summary>
                 <div style={{ maxHeight: 280, overflowY: "auto" }}>
                   {draft.map((r, i) => (
                     <div
@@ -2742,7 +2743,7 @@ export default function Home() {
                       />
                     </div>
                   ))}
-                </div>
+                </div></details>
 
                 {draftCredits.length > 0 ? (
                   <label className="check-lbl">

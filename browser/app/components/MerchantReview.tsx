@@ -1,4 +1,5 @@
 import {PrismPick} from "./MoneyLab"
+import {localHint,checkPayee} from "../localHint";
 import {useId,useState} from "react";
 import {Mic,Square,ChevronDown} from "lucide-react";
 import {formatINR,type Row} from "./types";
@@ -7,14 +8,14 @@ import {categoryKeys,localized,spokenLabel} from "../categoryLabels";
 import {groupMerchantReview,includedRows,rowSelectionKey} from "../merchantIntelligence";
 
 type Selection={items:Row[];category:string};
-type Props={example?:boolean;
+type Props={example?:boolean;learned:(row:Row)=>string;persistent:boolean;
  rows:Row[];saved:boolean;apply:(changes:Selection[],done:()=>void)=>void;
  speak:(accept:(c:string)=>void)=>void;recording:boolean;busy:boolean;title:(r:Row)=>string;
  categories:string[];accountName:(r:Row)=>string;language:TalkLang;
  suggestions:Map<string,string>;create:(name:string,kind:string)=>Promise<string>;
 };
 const NO_EXCLUSIONS:Set<string>=new Set();
-export function MerchantReview({example,rows,saved,apply,speak,recording,busy,title,categories,accountName,language,suggestions,create}:Props){
+export function MerchantReview({learned,persistent,example,rows,saved,apply,speak,recording,busy,title,categories,accountName,language,suggestions,create}:Props){
  const t=(k:string)=>localized(language,k);
  const [query,search]=useState("");
  const [active,listen]=useState("");
@@ -33,7 +34,12 @@ export function MerchantReview({example,rows,saved,apply,speak,recording,busy,ti
  const activeGroups=groups.filter(g=>!skipped.has(g.key));
  const skippedCount=groups.length-activeGroups.length;
  const total=activeGroups.reduce((n,g)=>n+g.count,0);
- const aiCount=activeGroups.filter(g=>suggestions.has(g.key)||Boolean(g.suggestion)).length;
+ const prior=new Map(groups.map(g=>[g.key,learned(g.rows[0])]));
+ const localHints=new Map(groups.map(g=>[g.key,prior.get(g.key)||localHint(g.title,g.rows)]));
+ const suggested=activeGroups.filter(g=>suggestions.get(g.key)||localHints.get(g.key));
+ const covered=suggested.reduce((n,g)=>n+g.count,0);
+ const questions=new Map(activeGroups.filter(g=>!localHints.get(g.key)&&!suggestions.get(g.key)).map(g=>[g.key,checkPayee(g.title,g.rows)]));
+ const tentative=activeGroups.reduce((sum,g)=>sum+(questions.get(g.key)?g.count:0),0);
  const change=(key:string,v:string)=>set(old=>({...old,[key]:v}));
  const toggleRow=(key:string,rk:string)=>setExcluded(old=>{
   const next=new Set(old[key]||[]);
@@ -57,9 +63,13 @@ export function MerchantReview({example,rows,saved,apply,speak,recording,busy,ti
   return [key,g.title,g.accountName,g.rationale.text,g.aliases.join(" "),g.suggestion||"",suggestions.get(key)||"",t(suggestions.get(key)||"")].join(" ").toLowerCase().includes(needle);
  });
  const visible=matched.filter(g=>showSkipped||!skipped.has(g.key));
- return <details className="merchantHub" open={example||suggestions.size>0||undefined}>
- <summary><span><strong>{t("Review merchants")} ({activeGroups.length})</strong><small>{total} {t("payments")}{suggestions.size>0?" · AI hints "+aiCount:""}</small></span><ChevronDown size={18}/></summary>
+ return <details className="merchantHub" open={!saved||example||suggestions.size>0||undefined}>
+ <summary><span><strong>{t("Review merchants")} ({activeGroups.length})</strong><small>{total} {t("payments")} · {covered} {t("Suggested")} · {tentative} to verify · {total-covered-tentative} need a choice</small></span><ChevronDown size={18}/></summary>
  <div className="merchantBody">
+ <small>Choose once per merchant. Open a name to exclude individual payments. Sarvam keywords run locally. {persistent?"Saved corrections are remembered in this vault.":"Corrections last until reload. Use a Personal Vault for future sessions."}</small>
+ {suggested.length>0&&<button className="btn-ghost btn-sm" type="button" onClick={()=>set(old=>{
+ const next={...old};for(const g of suggested)if(!(g.key in old))next[g.key]=prior.get(g.key)||suggestions.get(g.key)||localHints.get(g.key)||"";return next
+ })}>Select suggestions for review</button>}
  <div className="merchantFilters"><input type="search" aria-label={t("Search")} placeholder={t("Search")} value={query} onChange={e=>search(e.target.value)}/>
  {skippedCount>0&&<label className="merchantSkippedToggle"><input type="checkbox" checked={showSkipped} onChange={e=>setShowSkipped(e.target.checked)}/><span>Show skipped ({skippedCount})</span></label>}
  </div>
@@ -72,8 +82,8 @@ export function MerchantReview({example,rows,saved,apply,speak,recording,busy,ti
   const inc=includedRows(group.rows,ex);
   const live=recording&&active===key;
   const local=[...new Set(group.rows.map(r=>r.category).filter(c=>c!=="Other"))];
-  const ai=suggestions.get(key)||group.suggestion;
-  const hint=ai||(local.length===1?local[0]:"");
+  const ai=prior.get(key)?undefined:suggestions.get(key)||group.suggestion;
+  const question=questions.get(key);const hint=ai||localHints.get(key)||(local.length===1?local[0]:question?.category||"");
   const edited=values[key];
   const first=group.rows[0];
   const upi=/^upi[/-]/i.test(first.originalNarration||first.item);
@@ -97,14 +107,15 @@ export function MerchantReview({example,rows,saved,apply,speak,recording,busy,ti
    {rationale}
    <small>Skipped for this save. Restore to review and include {name} again.</small>
   </div>:<div className="categoryPanel">
-   {rationale}
+   <div className="merchantActions"><small>{question?question.reason:prior.get(key)?"Your previous choice · check payee":ai?"Sarvam AI · check match":hint?"Possible match · check category":"Uncertain · choose or speak"}</small>
+   <button type="button" className="btn-ghost merchantSkip" onClick={()=>skipGroup(key)}>Skip</button></div>
    {example && saved && group.rows.length===21 && group.rows.every(r=>r.originalNarration?.includes("cornerbasket@demo")) && <div style={{marginBottom:10}}>
    <button type="button" aria-label="Replay Tamil example" onClick={()=>{const audio=new Audio('/undiyal/groceries.wav');void audio.play().catch(()=>{});pick(spokenLabel("மளிகை")||"Groceries")}}>▶ Replay Tamil example</button>
    <small style={{display:"block",marginTop:5}}>Recorded example result · மளிகை → Groceries. Or choose your own category.</small></div>}
-   <div className="categoryChips">{shortcuts.map(c=><button type="button" key={c} className="btn-ghost" data-hint={c===hint} aria-pressed={values[key]===c} onClick={()=>pick(values[key]===c?"":c)}>{c===hint?(ai?"AI · ":"")+t("Suggested")+" · ":""}{t(c)}</button>)}</div>
-   <label className="suggestionEdit"><span className="suggestionEditLabel">Suggestion</span>
-   <input type="text" list={listId} autoComplete="off" maxLength={60} placeholder={t("Choose category")} aria-label={`Edit suggestion — ${name}`} value={edited??hint} onChange={e=>pick(e.target.value)}/></label>
-   <PrismPick key={key} name={name} categories={options} choose={pick}/>
+   <div className="categoryChips">{shortcuts.map(c=><button type="button" key={c} className="btn-ghost" data-hint={c===hint} aria-pressed={values[key]===c} onClick={()=>pick(values[key]===c?"":c)}>{c===hint?(ai?"AI · ":"")+(question?"Check":t("Suggested"))+" · ":""}{t(c)}</button>)}</div>
+   <details><summary>More options</summary><p className="merchantRationale">{group.rationale.text}</p><label className="suggestionEdit"><span className="suggestionEditLabel">Suggestion</span>
+   <input type="text" list={listId} autoComplete="off" maxLength={60} placeholder={t("Choose category")} aria-label={`Edit suggestion — ${name}`} value={edited??(question?"":hint)} onChange={e=>pick(e.target.value)}/></label>
+   <PrismPick key={key} name={name} categories={options} choose={pick}/></details>
    <div className="merchantPick">
    <select aria-label={t("Choose category")+" · "+name} value={edited||""} onChange={e=>{if(e.target.value==="__add__"){add(key);rename("");report("");return}pick(e.target.value)}}>
    <option value="">{t("Choose category")}</option><option value="__add__">+ {t("Add category")}</option>
