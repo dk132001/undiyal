@@ -126,6 +126,14 @@ func voice(r *http.Request) (Batch, error) {
 	form := multipart.NewWriter(&buf)
 	form.WriteField("model", "saaras:v4")
 	form.WriteField("mode", "codemix")
+	if hint := r.URL.Query().Get("language"); r.URL.Path == "/api/category-voice" && hint != "" {
+		switch hint {
+		case "ta", "en", "hi", "te", "kn", "ml", "gu", "mr", "bn", "pa", "od":
+			form.WriteField("language_code", hint+"-IN")
+		default:
+			return Batch{}, errors.New("invalid category language")
+		}
+	}
 	part, err := form.CreateFormFile("file", "voice.wav")
 	if err != nil {
 		return Batch{}, err

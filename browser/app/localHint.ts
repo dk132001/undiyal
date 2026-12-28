@@ -52,8 +52,9 @@ export function learnedAliases(history:Row[],rules:CategoryRule[],title:(r:Row)=
  for(const r of history){
   if(r.deletedAt||r.direction==="credit"||!r.merchantKey||r.needsReview)continue;
   const category=explicit.get(r.merchantKey);
-  const key=alias(r,title(r));
-  if(!category||!key)continue;
+   if(!category)continue;
+   const key=alias(r,title(r));
+   if(!key)continue;
   const choices=seen.get(key)||new Set<string>();
   choices.add(category);if(r.category!==category)choices.add(r.category);
   seen.set(key,choices);

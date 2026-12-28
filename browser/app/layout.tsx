@@ -3,6 +3,7 @@ import SessionBar from "./SessionBar";
 import type { Metadata, Viewport } from "next";
 import { Nunito, JetBrains_Mono } from "next/font/google";
 import "./style.css";
+import "./ledger.css";
 
 const nunito = Nunito({
   subsets: ["latin"],

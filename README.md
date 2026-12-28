@@ -2,6 +2,13 @@
 
 [Open Undiyal](https://undiyal-two.vercel.app/undiyal/) · [Explore 21 fictional payments](https://undiyal-two.vercel.app/undiyal/?try=1) · [Watch the recorded Tamil walkthrough](https://dk132001.github.io/undiyal/walkthrough.html)
 
+## Release progress · December 29
+
+- Dashboard, merchant inbox and Insights now share a responsive layout with light and dark themes. Large transaction lists use pagination.
+- Choose a speech language in merchant review. Undiyal asks you to confirm an unfamiliar category before using it. A short Tamil word can still be misheard. Try “இது மளிகை சாமான்கள்” for groceries.
+- Live checks used synthetic speech and fictional data. Tamil and English each categorized 21 payments in one merchant group. The savings coach calculated ₹100 for a 10% reduction in ₹1,000 of food spending.
+- Next up is a repeatable mobile benchmark for importing and saving 10,000 rows.
+
 ## Browser edition
 
 Choose a private session to try Undiyal without saving history, or create an encrypted vault in this browser profile. No account required. Export a separate backup before clearing site data. The vault has no passphrase recovery.

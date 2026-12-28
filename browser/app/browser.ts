@@ -6,7 +6,7 @@ let worker: Worker | undefined,
 const pending = new Map<number, (r: Response) => void>();
 function engine() {
   if (!worker) {
-    worker = new Worker("/undiyal/session-worker.js?v=5" + (hostedAI ? "&hosted=1" : ""));
+    worker = new Worker("/undiyal/session-worker.js?v=6" + (hostedAI ? "&hosted=1" : ""));
     worker.onmessage = async ({ data: d }) => {
       if (isClosing()) return;
       if (personal()) await commitLedger(d.changed);

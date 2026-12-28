@@ -68,6 +68,11 @@ async function audioForm(path, type, bytes) {
   const raw = await new Response(bytes, {headers: {"content-type": type}}).formData();
   const speech = path === "/speech-to-text";
   const fields = speech ? {model: "saaras:v4", mode: "codemix"} : {language_code: "auto"};
+  if (speech && raw.has("language_code")) {
+    const hint = raw.get("language_code");
+    if (typeof hint !== "string" || !languages.test(hint)) return;
+    fields.language_code = hint;
+  }
   if ([...raw].length !== Object.keys(fields).length + 1 ||
       !Object.entries(fields).every(([k, v]) => raw.get(k) === v)) return;
   const file = raw.get("file");

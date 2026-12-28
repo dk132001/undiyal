@@ -4,9 +4,28 @@ import {
   parsePdfLines, parseIciciPages,
   findDuplicates,
   findDuplicateCandidates,
+  duplicateLookupKey,
   buildTotalsOnlyShare,
   type ExpenseRow,
 } from "./input.ts";
+
+describe("duplicate review index", () => {
+  it("matches the saved-row predicate, including narration-only imports", () => {
+    const saved: ExpenseRow = { item: "Example Store", merchantKey: "example", reference: "REF1",
+      date: "2026-12-01", paise: 4500, category: "Groceries" };
+    const keys = new Set([duplicateLookupKey(saved), duplicateLookupKey(saved, true)]);
+    for (const patch of [
+      { reference: " ref1 ", item: "different" }, { reference: "" , item: " example   store " },
+      { reference: "new" }, { reference: "", item: "other" }, { accountId: "cash" },
+      { date: "2026-12-02" }, { paise: 4400 }, { merchantKey: "another" }, { direction: "credit" },
+    ]) {
+      const incoming = { ...saved, ...patch };
+      const expected = saved.merchantKey === incoming.merchantKey &&
+        findDuplicateCandidates([saved], [incoming])[0].isDuplicate;
+      assert.equal(keys.has(duplicateLookupKey(incoming)), expected, JSON.stringify(patch));
+    }
+  });
+});
 
 describe("parsePdfLines", () => {
   it("extracts DR/CR rows including Indian formats and reports omitted lines", () => {

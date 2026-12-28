@@ -1,5 +1,6 @@
 "use client";
 
+import {Pot} from "./Pot";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -100,7 +101,7 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
     <main className={styles.screen}>
       <div className={styles.wrap}>
         <div className={styles.brand}>
-          <PiggyBank aria-hidden size={28} /> Undiyal
+          <Pot /> Undiyal
         </div>
         {stage === "choose" ? (
           <>

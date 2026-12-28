@@ -281,7 +281,9 @@ export function summarizeLedger(
   );
 
   // Go sorts every entry list before matching: date asc, id asc, index asc.
-  const spendingSorted = sortedEntries(spendingDebits);
+  // Only matching refunds or card settlements requires chronological order.
+  const spendingSorted = refundCredits.length || settlementDebits.length
+    ? sortedEntries(spendingDebits) : spendingDebits;
   const refundsSorted = sortedEntries(refundCredits);
   const settlementsSorted = sortedEntries(settlementDebits);
   const transferDebitsSorted = sortedEntries(transferDebits);

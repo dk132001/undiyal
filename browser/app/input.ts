@@ -243,6 +243,12 @@ function signedPaise(r: ExpenseRow): number {
   return r.direction === "credit" ? r.paise : -r.paise;
 }
 
+export function duplicateLookupKey(r: ExpenseRow, narrationOnly = false) {
+  const ref = narrationOnly ? "" : normText(r.reference);
+  return JSON.stringify([r.accountId || "default", r.date, signedPaise(r),
+    r.merchantKey, ref, ref ? "" : normText(r.originalNarration || r.item)]);
+}
+
 export function findDuplicateCandidates(
   existing: ExpenseRow[],
   draft: ExpenseRow[],

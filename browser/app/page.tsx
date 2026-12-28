@@ -1,4 +1,7 @@
 "use client";
+import {ShoppingBasket,TrainFront,Utensils,Coffee,House,Store,ArrowUpRight} from "lucide-react";
+import {Pot} from "./Pot";
+import { RowPage } from "./components/RowPage";
 import {Payday,readPlan,type Plan} from "./components/Payday"
 import {unpaidBefore,paise as planPaise} from "./afford"
 import {MoneyLab} from "./components/MoneyLab"
@@ -22,7 +25,7 @@ import {
   ReceiptText,
   Check,
   AudioLines,
-  IndianRupee,
+  Wallet,
   SlidersHorizontal,
   Lock,
   Pencil,
@@ -65,6 +68,7 @@ import {
   wav,
   statementFile,
   findDuplicateCandidates,
+  duplicateLookupKey,
   buildTotalsOnlyShare,
   parsePdfLines,
   type ExpenseRow,
@@ -142,6 +146,10 @@ async function api<T = Batch>(path: string, body?: BodyInit): Promise<T> {
   return res.json();
 }
 
+function PayeeIcon({category}:{category:string}){
+ const Icon=/grocer|shop/i.test(category)?ShoppingBasket:/travel|transport/i.test(category)?TrainFront:/food|dining/i.test(category)?Utensils:/rent|home/i.test(category)?House:/coffee|tea/i.test(category)?Coffee:Store;
+ return <Icon size={20} strokeWidth={1.55} aria-hidden/>
+}
 function todayIST(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(
     new Date(),
@@ -171,6 +179,14 @@ function formatMonthLabel(ym: string): string {
 }
 
 export default function Home() {
+  const [compactLedger, setCompactLedger] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px)");
+    const update = () => setCompactLedger(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [rows, setRows] = useState<Row[]>([]);
   const [trash, setTrash] = useState<Row[]>([]);
   const [accounts, setAccounts] = useState<AccountInfo[]>([
@@ -222,6 +238,8 @@ export default function Home() {
   const [allowUnsigned, setAllowUnsigned] = useState(true);
   const [busy, wait] = useState(false);
   const [note, notify] = useState("");
+  const [inbox,setInbox]=useState(false);
+  const [compareOffset,setCompareOffset]=useState(1);
   const [merchantUndo, setMerchantUndo] = useState<MerchantUndoState | null>(null);
   const [error, fail] = useState("");
   const [recording, record] = useState(false);
@@ -819,7 +837,7 @@ export default function Home() {
       throw Error("Your words are still here. Check the amount and item, then preview again or use Quick Add.")
     }
   }
-  async function startVoice(onCategory?: (c:string)=>void,inline=false,question=false,onError?:(message:string)=>void,dictate=false) {
+  async function startVoice(onCategory?: (c:string)=>void,inline=false,question=false,onError?:(message:string)=>void,dictate=false,voiceLang:TalkLang|""="") {
     if(!aiReady()){onError?.("Enable AI, then tap the microphone again.");return}
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     try {
@@ -840,7 +858,7 @@ export default function Home() {
         if(onCategory){
           void work(async()=>{
             try {
-              const result=await api<Batch>("category-voice",await wav(new Blob(parts,{type:r.mimeType})));
+              const result=await api<Batch>(voiceLang?"category-voice?language="+voiceLang:"category-voice",await wav(new Blob(parts,{type:r.mimeType})));
               const spoken=(result.transcript||"").replace(/[.!?]+$/,"").trim();
               if(!spoken)throw Error("No category heard. Please try again.");
               if(question){onCategory(spoken);return}
@@ -962,6 +980,31 @@ export default function Home() {
     [summary],
   );
 
+  // Reuse the distinct months across tab changes, including account switches.
+  const monthIndex = useMemo(() => {
+    const all = new Set<string>();
+    const byAccount = new Map<string, Set<string>>();
+    for (const r of rows) {
+      const month = r.date.slice(0, 7);
+      all.add(month);
+      const id = r.accountId || "default";
+      if (!byAccount.has(id)) byAccount.set(id, new Set());
+      byAccount.get(id)!.add(month);
+    }
+    return {all, byAccount, options: [...all]};
+  }, [rows]);
+  const recentPayments = useMemo(() => {
+    const latest: Row[] = [];
+    for(const row of rows){
+      if((filterAccount!=="all" && (row.accountId||"default")!==filterAccount) ||
+        (filterFrom && row.date<filterFrom) || (filterTo && row.date>filterTo)) continue;
+      if(latest.length===4 && latest[3].date>=row.date) continue;
+      latest.push(row);
+      latest.sort((a,b)=>b.date.localeCompare(a.date));
+      if(latest.length>4) latest.pop();
+    }
+    return latest;
+  },[rows,filterFrom,filterTo,filterAccount]);
   const filteredRows = useMemo(() => {
     const q = filterSearch.trim().toLowerCase();
     return rows.filter((r) => {
@@ -1017,12 +1060,34 @@ export default function Home() {
     return [...s];
   }, [rows,types]);
 
-  const reviewCount = new Set(rows.filter(r => r.direction !== "credit" &&
-    (r.needsReview || r.category === "Other") && r.merchantKey).map(r => r.merchantKey)).size;
-  const ruleLabels = new Map(rows.map(r => [r.merchantKey, merchantTitle(r)]));
+  const { reviewCount, reviewPaymentCount, ruleLabels } = useMemo(() => {
+    const pending = new Set<string>();
+    const labels = new Map<Row["merchantKey"], string>();
+    let payments = 0;
+    // The last occurrence supplies the rule label, as in the original Map.
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const r = rows[i];
+      if (!labels.has(r.merchantKey)) labels.set(r.merchantKey, merchantTitle(r));
+      if (r.direction !== "credit" && (r.needsReview || r.category === "Other") && r.merchantKey) {
+        pending.add(r.merchantKey);
+        payments++;
+      }
+    }
+    return { reviewCount: pending.size, reviewPaymentCount: payments, ruleLabels: labels };
+  }, [rows]);
   const sorted = useMemo(
-    () => [...filteredRows].sort((a, b) => b.date.localeCompare(a.date)),
-    [filteredRows],
+    () => {
+      if (section !== "transactions") return [];
+      // Sort distinct posting dates only. Preserve bank order within a day.
+      const days = new Map<string, Row[]>();
+      for (const row of filteredRows) {
+        const day = days.get(row.date);
+        if (day) day.push(row);
+        else days.set(row.date, [row]);
+      }
+      return [...days.keys()].sort((a,b)=>b.localeCompare(a)).flatMap(date=>days.get(date)!);
+    },
+    [filteredRows,section],
   );
 
   const combinedDraft = useMemo(
@@ -1034,16 +1099,32 @@ export default function Home() {
     () => findDuplicateCandidates(rows, combinedDraft),
     [rows, combinedDraft],
   );
-  const flaggedDupIndices = dupCandidates
-    .map((c, i) => (c.isDuplicate && !keepDupIdx[i] ? i : -1))
-    .filter((i) => i >= 0);
+  const {flaggedDupIndices, matchedSaved, allSaved, reviewDraft} = useMemo(() => {
+    const flaggedDupIndices = dupCandidates
+      .map((c, i) => (c.isDuplicate && !keepDupIdx[i] ? i : -1))
+      .filter((i) => i >= 0);
 
-  const duplicateSet=new Set(flaggedDupIndices);
-  const matchedSaved = !flaggedDupIndices.length ? [] : rows.filter(r=>r.id && r.direction!=="credit" && draft.some((d,i)=>duplicateSet.has(i)&&d.date===r.date&&d.paise===r.paise&&d.merchantKey===r.merchantKey&&findDuplicateCandidates([r],[d])[0].isDuplicate));
-  const allSaved=combinedDraft.length>0 && flaggedDupIndices.length===combinedDraft.length && dupCandidates.every(c=>c.reason.startsWith("Matches saved"));
-  const learned=learnedAliases(rows,rules,merchantTitle);
-  function merchantPanel(items:Row[],saved:boolean){
-    return <MerchantReview learned={learned} persistent={personal()} example={example} rows={items} saved={saved} busy={busy} recording={recording} title={merchantTitle}
+    const duplicateSet=new Set(flaggedDupIndices);
+    // Match by reference when supplied by the draft, otherwise by narration.
+    const flaggedKeys = new Set<string>();
+    for (const i of flaggedDupIndices) {
+      if (i < draft.length) flaggedKeys.add(duplicateLookupKey(draft[i]));
+    }
+    const matchedSaved = !flaggedKeys.size ? [] : rows.filter(r =>
+      r.id && r.direction !== "credit" &&
+      (flaggedKeys.has(duplicateLookupKey(r)) || flaggedKeys.has(duplicateLookupKey(r, true)))
+    );
+    const allSaved=combinedDraft.length>0 && flaggedDupIndices.length===combinedDraft.length && dupCandidates.every(c=>c.reason.startsWith("Matches saved"));
+    const reviewDraft = duplicateSet.size ? draft.filter((_,i)=>!duplicateSet.has(i)) : draft;
+    return {flaggedDupIndices, matchedSaved, allSaved, reviewDraft};
+  }, [draft, rows, combinedDraft, dupCandidates, keepDupIdx]);
+  const accountNameForReview = useMemo(() => {
+    const names = new Map(accounts.map(a=>[a.id,a.name]));
+    return (r:Row)=>names.get(r.accountId||"default")||"Default account";
+  },[accounts]);
+  const learned=useMemo(()=>learnedAliases(rows,rules,merchantTitle),[rows,rules]);
+  function merchantPanel(items:Row[],saved:boolean,focused=false){
+    return <MerchantReview inbox={focused} learned={learned} persistent={personal()} example={example} rows={items} saved={saved} busy={busy} recording={recording} title={merchantTitle}
     language={setup.talkLang} suggestions={saved?savedHints:draftHints}
     create={async(name,kind)=>{
       const b=await api<Batch>("category-types",JSON.stringify({name,kind}));
@@ -1051,8 +1132,8 @@ export default function Home() {
       setTypes(next);
       return Object.keys(next).find(c=>c.toLowerCase()===name.toLowerCase())||name;
     }}
-    categories={allCategories} accountName={r=>accounts.find(a=>a.id===(r.accountId||"default"))?.name||"Default account"}
-    speak={accept=>recording?recorder.current?.stop():work(()=>startVoice(accept,true))}
+    categories={allCategories} accountName={accountNameForReview}
+    speak={(accept,hint)=>recording?recorder.current?.stop():work(()=>startVoice(accept,true,false,undefined,false,hint))}
     apply={(changes,done)=>{
       setAiCatPreview(null);
       if(!saved){
@@ -1105,12 +1186,28 @@ export default function Home() {
   const dailyLimitPaise = Math.round(overallBudget / Number(monthEnd(selectedMonth).slice(-2)));
   const todayISO = todayIST();
   const spentTodayPaise = Math.max(0, ledgerTotals.daily[todayISO] || 0);
-  const reviewPaymentCount = rows.filter(
-    (r) =>
-      r.direction !== "credit" &&
-      (r.needsReview || r.category === "Other") &&
-      r.merchantKey,
-  ).length;
+  const compareMonth=shiftMonth(selectedMonth,-compareOffset)
+  const monthScope=filterFrom===selectedMonth+"-01" && filterTo===monthEnd(selectedMonth)
+  const previous=useMemo(()=>{
+    if(section!=="insights"||!monthScope||!(filterAccount==="all"?monthIndex.all:monthIndex.byAccount.get(filterAccount))?.has(compareMonth))return null
+    return summarizeLedger(rows,accounts,filterAccount,compareMonth+"-01",monthEnd(compareMonth))
+  },[rows,accounts,section,monthScope,filterAccount,compareMonth,monthIndex])
+  const previousCategories=useMemo(()=>new Map(previous?.categories),[previous])
+  const chartRows=useMemo(()=>section==="insights"?categoryTotals.slice().sort((a,b)=>b[1]-a[1]).slice(0,5):[],[categoryTotals,section])
+  const ceiling=Math.max(1,...chartRows.flatMap(([c,v])=>[v,previousCategories.get(c)||0]))
+  const delta=summary.netSpendPaise-(previous?.summary.netSpendPaise||0)
+  const inboxLabel={en:"Merchant inbox",ta:"வணிகர்கள்",hi:"व्यापारी",te:"వ్యాపారులు",kn:"ವ್ಯಾಪಾರಿಗಳು",ml:"വ്യാപാരികൾ"}[setup.language]
+  const readingInbox=inbox && reviewCount>0
+  useEffect(()=>{if(!reviewCount)setInbox(false)},[reviewCount])
+  useEffect(()=>{setInbox(false)},[section,selectedMonth,filterAccount])
+  useEffect(()=>{
+    if(!readingInbox)return
+    const hub=document.querySelector<HTMLDetailsElement>("main.bento-main > .merchantHub")
+    if(hub){hub.open=true;document.querySelector<HTMLElement>(".folio h1")?.focus({preventScroll:true});window.scrollTo(0,0)}
+    const escape=(e:KeyboardEvent)=>{if(e.key==="Escape")setInbox(false)}
+    window.addEventListener("keydown",escape)
+    return ()=>window.removeEventListener("keydown",escape)
+  },[readingInbox])
   const acctName = (id?: string) =>
     accounts.find((a) => a.id === (id || "default"))?.name || "Default Account";
 
@@ -1120,7 +1217,7 @@ export default function Home() {
         <div className="bento-card stack" role="status">
           <div className="bento-brand">
             <span className="bento-brand-mark">
-              <IndianRupee size={16} />
+              <Pot/>
             </span>
             Undiyal
           </div>
@@ -1136,7 +1233,7 @@ export default function Home() {
         <div className="bento-card stack">
           <div className="bento-brand">
             <span className="bento-brand-mark">
-              <IndianRupee size={16} />
+              <Pot/>
             </span>
             Undiyal · Locked
           </div>
@@ -1233,11 +1330,11 @@ export default function Home() {
 
   return (
     <>
-      <header className="bento-header">
+      <header className="bento-header" data-ledger={rows.length>0}>
         <div className="bento-header-inner">
           <div className="bento-brand">
             <span className="bento-brand-mark">
-              <IndianRupee size={16} />
+              <Pot/>
             </span>
             Undiyal
           </div>
@@ -1259,15 +1356,18 @@ export default function Home() {
                   type="button"
                   className="section-tab"
                   aria-pressed={section === key}
-                  onClick={() => setSection(key)}
+                  onClick={() => {setInbox(false);setSection(key)}}
                 >
-                  {label}
+                  {key==="overview"?<LayoutGrid size={18}/>:key==="transactions"?<List size={18}/>:<BarChart3 size={18}/>} {label}
                 </button>
               ))}
               <button
                 type="button"
                 className="section-tab"
-                aria-expanded={showTools}
+                onClick={() => {setToolTab("budgets");setShowTools(true)}}
+              ><Wallet size={18}/>{t("ui.budgets")}</button>
+              <button type="button" className="section-tab" onClick={()=>{setInbox(false);setSection("insights");requestAnimationFrame(()=>document.querySelector(".voiceCoach")?.scrollIntoView({block:"center"}))}}><Mic size={18}/>{t("nav.talk")}</button>
+              <button type="button" className="section-tab" aria-expanded={showTools}
                 onClick={() => setShowTools(true)}
               >
                 <SlidersHorizontal size={14} /> {t("nav.tools")}
@@ -1427,10 +1527,43 @@ export default function Home() {
               </button>
             ))}
           </div>
+      {rows.length > 0 && section !== "insights" ? (
+        <button
+          type="button"
+          className="mobile-talk-fab"
+          aria-label={
+            recording
+              ? "Stop recording and ask Undiyal"
+              : voiceBusy
+                ? "Undiyal is working"
+                : "Talk to Undiyal"
+          }
+          aria-pressed={recording}
+          disabled={voiceBusy && !recording}
+          onClick={() => {
+            if (recording) {
+              recorder.current?.stop();
+              return;
+            }
+            setInbox(false);setSection("insights");
+            setVoiceRequest((n) => n + 1);
+          }}
+        >
+          {recording ? <Square size={17} /> : <Mic size={17} />}
+          <span>{recording ? t("nav.stop") : voiceBusy ? t("nav.working") : t("nav.talk")}</span>
+        </button>
+      ) : null}
+
+
         </div>
       ) : null}
 
-      <main className="bento-main">
+      <main className="bento-main" data-inbox={readingInbox}>
+        {rows.length>0 && <div className="folio">
+          <h1 tabIndex={-1}>{readingInbox?inboxLabel:section==="overview"?(setup.language==="en"&&selectedMonth===currentMonth&&monthScope?"Today":t("nav.overview")):section==="transactions"?t("nav.transactions"):t("nav.insights")}</h1>
+          {reviewCount>0&&<button className="inbox-link" aria-expanded={readingInbox} onClick={()=>setInbox(v=>!v)}>{readingInbox?"← "+t(`nav.${section}` as const):inboxLabel+" ("+reviewCount+")"}</button>}
+          {!readingInbox&&<button className="btn-ghost" onClick={()=>{setQuickMode("import");setQuickAddOpen(true)}}><Upload size={16}/>{t("empty.importCta")}</button>}
+        </div>}
         {note || merchantUndo ? (
           <div className="inline-row" style={{ alignSelf: "flex-start" }}>
             {note ? (
@@ -1599,6 +1732,14 @@ export default function Home() {
                     t={t}
                   />
                 </div>
+                {recentPayments.length>0 && <section className="daybook">
+                  <h2>{setup.language==="en"?"Recent payments":t("nav.transactions")}</h2>
+                  {recentPayments.map((row,i)=><div key={row.id||i}>
+                    <PayeeIcon category={row.category}/><time dateTime={row.date}>{row.date.slice(8)}/{row.date.slice(5,7)}</time>
+                    <strong>{merchantTitle(row)}</strong><span>{row.category}</span>
+                    <b>{row.direction==="credit"?"+":""}{price(row.paise)}</b>
+                  </div>)}
+                </section>}
                 {selectedMonth===todayISO.slice(0,7)&&filterAccount==="all"&&<Payday
                   today={todayISO} rows={rows} bills={bills} monthly={monthlyIncomePaise(setup)}
                   daily={setup.incomeCycle==="daily"?setup.incomePaise:0}
@@ -1631,10 +1772,29 @@ export default function Home() {
               </section>
             ) : null}
 
-            {merchantPanel(rows, true)}
+            {merchantPanel(rows, true, readingInbox)}
 
             {section === "insights" ? (
               <>
+                {chartRows.length>0 && <section className="spend-lines">
+                  <header className="comparison">
+                    <div><span>{t("home.confirmed")}</span><h2>{price(summary.netSpendPaise)}</h2>
+                    {previous&&<p>{delta>0?"↑":delta<0?"↓":"="} {price(Math.abs(delta))} · {formatMonthLabel(compareMonth)}</p>}</div>
+                    {monthScope && <select aria-label="Compare month" value={compareOffset} onChange={e=>setCompareOffset(Number(e.target.value))}>
+                      {Array.from({length:12},(_,i)=><option key={i} value={i+1}>{formatMonthLabel(selectedMonth)} / {formatMonthLabel(shiftMonth(selectedMonth,-i-1))}</option>)}
+                    </select>}
+                  </header>
+                  <div className="swatches"><span>{monthScope?formatMonthLabel(selectedMonth):filterFrom+" – "+filterTo}</span>
+                  {monthScope&&<span>{formatMonthLabel(compareMonth)}{previous?"":" · —"}</span>}</div>
+                  {chartRows.map(([name,value])=>{
+                    const prior=previousCategories.get(name)||0
+                    return <button className="btn-ghost" key={name} onClick={()=>{setFilterSearch("");setFilterNeedsReview(false);setFilterCat(name);setSection("transactions")}}>
+                      <span>{name}</span>
+                      <span className="paired-lines" aria-hidden="true"><i style={{width:Math.max(0,value)*100/ceiling+"%"}}/>{previous&&<i style={{width:Math.max(0,prior)*100/ceiling+"%"}}/>}</span>
+                      <b>{price(value)}{previous&&<small>{price(prior)}</small>}</b><ArrowUpRight size={16}/>
+                    </button>
+                  })}
+                </section>}
                 {insightsData && (
                   <VoiceCoach
                     ref={voiceRef}
@@ -1671,7 +1831,7 @@ export default function Home() {
                     }}
                   />
                 )}
-                {insightsData && <SpendingReview data={insightsData} month={selectedMonth} months={rows.map(r=>r.date.slice(0,7))} types={types} options={allCategories} jump={m=>{setSelectedMonth(m);setFilterFrom(m+"-01");setFilterTo(monthEnd(m))}} save={(name,kind)=>work(async()=>{applyBatch(await api("category-types",JSON.stringify({name,kind})));notify("Saved category: "+name)})}/>}
+                {insightsData && <SpendingReview data={insightsData} month={selectedMonth} months={monthIndex.options} types={types} options={allCategories} jump={m=>{setSelectedMonth(m);setFilterFrom(m+"-01");setFilterTo(monthEnd(m))}} save={(name,kind)=>work(async()=>{applyBatch(await api("category-types",JSON.stringify({name,kind})));notify("Saved category: "+name)})}/>}
                 {insightsData && <SavingsCoach key={[filterAccount,filterFrom,filterTo].join("|")} api={api} data={insightsData} scope={filterAccount} account={accounts.find(a=>a.id===filterAccount)?.name||"All accounts"} pct={savingPct} rate={setSavingPct}/>}
               </>
             ) : null}
@@ -1766,8 +1926,8 @@ export default function Home() {
                 <p>No transactions match this filter. Tap + Quick Add or Import a statement.</p>
               </div>
             ) : (
-              <>
-                {/* Desktop Table */}
+              <RowPage rows={sorted} label="Transactions" key={JSON.stringify([filterAccount,filterFrom,filterTo,filterCat,filterSearch,filterNeedsReview])}>
+                {(visibleRows) => !compactLedger ? (
                 <div className="ledger-table-wrap">
                   <table className="ledger-table">
                     <thead>
@@ -1781,7 +1941,7 @@ export default function Home() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sorted.map((r, i) => (
+                      {visibleRows.map((r, i) => (
                         <tr key={r.id || i}>
                           <td>
                             <div style={{ fontWeight: 600 }} title={r.originalNarration||r.item}>{merchantTitle(r)}</div>
@@ -1881,9 +2041,9 @@ export default function Home() {
                   </table>
                 </div>
 
-                {/* Mobile Tap-Friendly Cards */}
+                ) : (
                 <div className="ledger-mobile-list">
-                  {sorted.map((r, i) => (
+                  {visibleRows.map((r, i) => (
                     <div className="tx-card" key={r.id || i}>
                       <div>
                         <div style={{ fontWeight: 600 }} title={r.originalNarration||r.item}>{merchantTitle(r)}</div>
@@ -1930,7 +2090,8 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
-              </>
+                )}
+              </RowPage>
             )}
 
             {editingRow ? (
@@ -2142,6 +2303,7 @@ export default function Home() {
           <button
             type="button"
             className="mobile-nav-btn"
+            onClickCapture={()=>setInbox(false)}
             aria-pressed={section === "overview"}
             onClick={() => setSection("overview")}
           >
@@ -2151,6 +2313,7 @@ export default function Home() {
           <button
             type="button"
             className="mobile-nav-btn"
+            onClickCapture={()=>setInbox(false)}
             aria-pressed={section === "insights"}
             onClick={() => setSection("insights")}
           >
@@ -2170,6 +2333,7 @@ export default function Home() {
           <button
             type="button"
             className="mobile-nav-btn"
+            onClickCapture={()=>setInbox(false)}
             aria-pressed={section === "transactions"}
             onClick={() => setSection("transactions")}
           >
@@ -2186,33 +2350,6 @@ export default function Home() {
           </button>
         </div>
       </nav>
-      ) : null}
-
-      {rows.length > 0 && section !== "insights" ? (
-        <button
-          type="button"
-          className="mobile-talk-fab"
-          aria-label={
-            recording
-              ? "Stop recording and ask Undiyal"
-              : voiceBusy
-                ? "Undiyal is working"
-                : "Talk to Undiyal"
-          }
-          aria-pressed={recording}
-          disabled={voiceBusy && !recording}
-          onClick={() => {
-            if (recording) {
-              recorder.current?.stop();
-              return;
-            }
-            setSection("insights");
-            setVoiceRequest((n) => n + 1);
-          }}
-        >
-          {recording ? <Square size={17} /> : <Mic size={17} />}
-          <span>{recording ? "Stop" : voiceBusy ? "Working…" : "Talk"}</span>
-        </button>
       ) : null}
 
       {/* Responsive Quick-Add Modal (Desktop) / Bottom Sheet (Mobile) */}
@@ -2660,11 +2797,14 @@ export default function Home() {
                   </div>
                 ) : null}
 
-                {importInfo && merchantPanel(draft.filter((_,i)=>!duplicateSet.has(i)),false)}
+                {importInfo && merchantPanel(reviewDraft,false)}
                 <details open={!importInfo || undefined}>
                 <summary>{importInfo ? "Individual payments ("+draft.length+") · edit dates or amounts" : "Review entries"}</summary>
-                <div style={{ maxHeight: 280, overflowY: "auto" }}>
-                  {draft.map((r, i) => (
+                <RowPage rows={draft} label="Statement payments" size={25}>
+                {(payments,offset) => <div key={offset} style={{ maxHeight: 280, overflowY: "auto" }}>
+                  {payments.map((r, localIndex) => {
+                    const i = offset + localIndex;
+                    return (
                     <div
                       className={
                         dupCandidates[i]?.isDuplicate && !keepDupIdx[i]
@@ -2742,8 +2882,9 @@ export default function Home() {
                         }
                       />
                     </div>
-                  ))}
-                </div></details>
+                  )})}
+                </div>}
+                </RowPage></details>
 
                 {draftCredits.length > 0 ? (
                   <label className="check-lbl">

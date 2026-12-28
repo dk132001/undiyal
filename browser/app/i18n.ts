@@ -231,7 +231,7 @@ const en = {
   "home.moneyIn": "Money in",
   "home.excludedNote":
     "Money out includes {amount} in transfers, cash withdrawals, investments and card bill payments - not spending.",
-  "home.reviewPayments": "Review {n} payment(s)",
+  "home.reviewPayments": "Review payments · {n}",
   "home.viewTransactions": "View transactions",
   "home.viewInsights": "See insights & ways to save",
   "home.howItAdds": "How this adds up",
@@ -239,7 +239,7 @@ const en = {
   "home.matchedRefunds": "Matched refunds",
   "home.excluded": "Not counted as spending",
   "home.insight": "One thing to act on",
-  "home.reviewTitle": "{n} payment(s) need a category",
+  "home.reviewTitle": "Uncategorized payments · {n}",
   "home.reviewBody":
     "These payments are included in spending. Choose categories to improve the breakdown.",
   "home.reviewAction": "Review payments",

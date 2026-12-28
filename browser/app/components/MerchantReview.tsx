@@ -1,35 +1,38 @@
+import {RowPage} from "./RowPage";
 import {PrismPick} from "./MoneyLab"
 import {localHint,checkPayee} from "../localHint";
-import {useId,useState} from "react";
+import {useId,useMemo,useState} from "react";
 import {Mic,Square,ChevronDown} from "lucide-react";
 import {formatINR,type Row} from "./types";
-import {type TalkLang} from "../i18n";
+import {TALK_LANG_LABELS,type TalkLang} from "../i18n";
 import {categoryKeys,localized,spokenLabel} from "../categoryLabels";
 import {groupMerchantReview,includedRows,rowSelectionKey} from "../merchantIntelligence";
 
 type Selection={items:Row[];category:string};
-type Props={example?:boolean;learned:(row:Row)=>string;persistent:boolean;
+type Props={inbox?:boolean;example?:boolean;learned:(row:Row)=>string;persistent:boolean;
  rows:Row[];saved:boolean;apply:(changes:Selection[],done:()=>void)=>void;
- speak:(accept:(c:string)=>void)=>void;recording:boolean;busy:boolean;title:(r:Row)=>string;
+ speak:(accept:(c:string)=>void,hint:TalkLang|"")=>void;recording:boolean;busy:boolean;title:(r:Row)=>string;
  categories:string[];accountName:(r:Row)=>string;language:TalkLang;
  suggestions:Map<string,string>;create:(name:string,kind:string)=>Promise<string>;
 };
 const NO_EXCLUSIONS:Set<string>=new Set();
-export function MerchantReview({learned,persistent,example,rows,saved,apply,speak,recording,busy,title,categories,accountName,language,suggestions,create}:Props){
+export function MerchantReview({inbox,learned,persistent,example,rows,saved,apply,speak,recording,busy,title,categories,accountName,language,suggestions,create}:Props){
  const t=(k:string)=>localized(language,k);
+ const [focusKey,focusMerchant]=useState("");
  const [query,search]=useState("");
  const [active,listen]=useState("");
  const [values,set]=useState<Record<string,string>>({});
  const [excluded,setExcluded]=useState<Record<string,Set<string>>>({});
  const [skipped,setSkipped]=useState<Set<string>>(()=>new Set());
  const [showSkipped,setShowSkipped]=useState(false);
+ const [voiceLang,setVoiceLang]=useState<TalkLang|"">(language==="en"?"":language);
  const [adding,add]=useState("");
  const [newName,rename]=useState("");
  const [kind,assign]=useState("Flexible");
  const [error,report]=useState("");
  const [creating,pending]=useState(false);
  const listId=useId();
- const groups=groupMerchantReview(rows,{title,accountName,suggestions});
+ const groups=useMemo(()=>groupMerchantReview(rows,{title,accountName,suggestions}),[rows,title,accountName,suggestions]);
  if(!groups.length)return null;
  const activeGroups=groups.filter(g=>!skipped.has(g.key));
  const skippedCount=groups.length-activeGroups.length;
@@ -63,20 +66,29 @@ export function MerchantReview({learned,persistent,example,rows,saved,apply,spea
   return [key,g.title,g.accountName,g.rationale.text,g.aliases.join(" "),g.suggestion||"",suggestions.get(key)||"",t(suggestions.get(key)||"")].join(" ").toLowerCase().includes(needle);
  });
  const visible=matched.filter(g=>showSkipped||!skipped.has(g.key));
- return <details className="merchantHub" open={!saved||example||suggestions.size>0||undefined}>
- <summary><span><strong>{t("Review merchants")} ({activeGroups.length})</strong><small>{total} {t("payments")} · {covered} {t("Suggested")} · {tentative} to verify · {total-covered-tentative} need a choice</small></span><ChevronDown size={18}/></summary>
+ return <details className="merchantHub" open={inbox||!saved||example||suggestions.size>0||undefined}>
+ <summary>{inbox?<span>{total} {t("payments")} · {covered} {t("Suggested")}</span>:<span><strong>{t("Review merchants")} ({activeGroups.length})</strong><small>{total} {t("payments")} · {covered} {t("Suggested")} · {tentative} to verify · {total-covered-tentative} need a choice</small></span>}<ChevronDown size={18}/></summary>
  <div className="merchantBody">
- <small>Choose once per merchant. Open a name to exclude individual payments. Sarvam keywords run locally. {persistent?"Saved corrections are remembered in this vault.":"Corrections last until reload. Use a Personal Vault for future sessions."}</small>
+ {inbox&&<div className="inbox-progress"><span>{selections.length} / {activeGroups.length} · {t("Review")}</span><progress aria-label={t("Review")} max={Math.max(1,activeGroups.length)} value={selections.length}/></div>}
+ {inbox?<small className="retention">{persistent?"Remembered in this vault.":"Private session · Corrections last until reload."}</small>:<small>Choose once per merchant. Open a name to exclude individual payments. Sarvam keywords run locally. {persistent?"Saved corrections are remembered in this vault.":"Corrections last until reload. Use a Personal Vault for future sessions."}</small>}
  {suggested.length>0&&<button className="btn-ghost btn-sm" type="button" onClick={()=>set(old=>{
  const next={...old};for(const g of suggested)if(!(g.key in old))next[g.key]=prior.get(g.key)||suggestions.get(g.key)||localHints.get(g.key)||"";return next
- })}>Select suggestions for review</button>}
- <div className="merchantFilters"><input type="search" aria-label={t("Search")} placeholder={t("Search")} value={query} onChange={e=>search(e.target.value)}/>
+ })}>{inbox?"Use suggestions":"Select suggestions for review"}</button>}
+ <div className="merchantFilters">{(!inbox||groups.length>5||query)&&<input type="search" aria-label={t("Search")} placeholder={t("Search")} value={query} onChange={e=>{search(e.target.value);focusMerchant("")}}/>}
  {skippedCount>0&&<label className="merchantSkippedToggle"><input type="checkbox" checked={showSkipped} onChange={e=>setShowSkipped(e.target.checked)}/><span>Show skipped ({skippedCount})</span></label>}
  </div>
+ <label className="categoryVoiceLang"><Mic size={15}/>{t("Speak category")} <select aria-label="Category voice language" disabled={recording} value={voiceLang} onChange={e=>setVoiceLang(e.target.value as TalkLang|"")}><option value="">Auto</option>{Object.entries(TALK_LANG_LABELS).map(([code,label])=><option key={code} value={code}>{label}</option>)}</select></label>
  <datalist id={listId}>{options.map(c=><option key={c} value={c}>{t(c)}</option>)}</datalist>
  <div className="merchantList">
  {!visible.length&&<p className="merchantEmpty">{skippedCount===groups.length&&!showSkipped&&!query.trim()?"All merchants are skipped for this save. Turn on Show skipped above to restore them.":`${t("Search")} · 0`}</p>}
- {visible.map(group=>{
+ <RowPage key={query} rows={visible} label="Merchants" size={15}>{page=>{
+ const focused=page.find(g=>g.key===focusKey) || (inbox && focusKey!=="*" ? page[0]:undefined);
+ return <div className={focused?"inboxDesk focused":"inboxDesk"}>
+ {page.length>1 && <div className="payees">
+ <button type="button" className="btn-ghost" aria-pressed={!focused} onClick={()=>focusMerchant("*")}>{inbox?"All":t("Review merchants")} ({page.length})</button>
+ {page.map(g=><button type="button" className="btn-ghost" key={g.key} aria-pressed={focused===g} onClick={()=>focusMerchant(g.key)}><span>{values[g.key]?"✓ ":""}{g.title}</span><b>{formatINR(g.totalPaise)}</b></button>)}
+ </div>}
+ {(focused?[focused]:page).map(group=>{
   const key=group.key,name=group.title,isSkipped=skipped.has(key);
   const ex=excluded[key]||NO_EXCLUSIONS;
   const inc=includedRows(group.rows,ex);
@@ -97,10 +109,10 @@ export function MerchantReview({learned,persistent,example,rows,saved,apply,spea
    :<button type="button" className="btn-ghost merchantSkip" onClick={()=>skipGroup(key)}>Skip</button>}</div>;
   return <div key={key} className="merchantLine" data-skipped={isSkipped||undefined}>
   <details><summary><strong>{name}</strong><small>{group.accountName} · {group.count} {t("payments")} · {formatINR(group.totalPaise)}</small></summary>
-  {group.rows.map((r,i)=>{const rk=rowSelectionKey(r,i);return <label key={`${rk}:${i}`} className="merchantException">
+  <RowPage rows={group.rows} label="Merchant payments">{(page,offset)=>page.map((r,j)=>{const i=offset+j;const rk=rowSelectionKey(r,i);return <label key={`${rk}:${i}`} className="merchantException">
    <input type="checkbox" checked={!ex.has(rk)} disabled={isSkipped} aria-label={`Include payment — ${name} — ${r.date} — ${formatINR(r.paise)}`} onChange={()=>toggleRow(key,rk)}/>
    <span>{r.date} · {formatINR(r.paise)} · {r.originalNarration||r.item}</span>
-  </label>})}
+  </label>})}</RowPage>
   {inc.length<group.rows.length&&<small className="merchantIncluded">Included: {inc.length} of {group.rows.length}{inc.length?" — exceptions apply to this save only":" — none of this merchant will be applied"}</small>}
   </details>
   {isSkipped?<div className="categoryPanel merchantSkippedPanel">
@@ -120,7 +132,7 @@ export function MerchantReview({learned,persistent,example,rows,saved,apply,spea
    <select aria-label={t("Choose category")+" · "+name} value={edited||""} onChange={e=>{if(e.target.value==="__add__"){add(key);rename("");report("");return}pick(e.target.value)}}>
    <option value="">{t("Choose category")}</option><option value="__add__">+ {t("Add category")}</option>
    {options.map(c=><option key={c} value={c}>{t(c)}</option>)}</select>
-   <button type="button" aria-label={live?t("Stop"):t("Speak category")+" · "+name} disabled={busy||(recording&&!live)} onClick={()=>{listen(key);speak(v=>pick(spokenLabel(v)||v))}}>{live?<Square size={16}/>:<Mic size={17}/>}</button>
+   <button type="button" aria-label={live?t("Stop"):t("Speak category")+" · "+name} disabled={busy||(recording&&!live)} onClick={()=>{listen(key);speak(v=>{const recognized=spokenLabel(v)||options.find(c=>c.toLowerCase()===v.trim().toLowerCase());if(recognized){pick(recognized);add("");report("")}else{add(key);rename(v.trim().slice(0,40));report("Check what was heard. Choose the voice language and try again, or confirm a new category.")}},voiceLang)}}>{live?<Square size={16}/>:<Mic size={17}/>}{inbox&&t(live?"Stop":"Speak category")}</button>
    </div>
    {adding===key&&<div className="newCategory">
    <input maxLength={40} placeholder={t("Category name")} aria-label={t("Category name")} value={newName} onChange={e=>rename(e.target.value)}/>
@@ -133,9 +145,9 @@ export function MerchantReview({learned,persistent,example,rows,saved,apply,spea
    <button type="button" className="btn-ghost" disabled={creating} onClick={()=>add("")}>{t("Cancel")}</button>
    {error&&<small role="alert">{error}</small>}</div>}
   </div>}
-  </div>})}
+  </div>})}</div>}}</RowPage>
  </div>
  <footer><small>{recording&&active?t("Stop")+"…":t("Review")+" · "+selectedPayments+" "+t("payments")+(selections.length?" · "+selections.length+" merchant"+(selections.length===1?"":"s"):"")}</small>
- <button type="button" disabled={busy||recording||creating||!selections.length} onClick={()=>apply(selections,()=>{set({});setExcluded({});setSkipped(new Set());setShowSkipped(false);search("");listen("");add("");rename("");report("")})}>{t(saved?"Save":"Apply")} ({selections.length})</button>
+ <button type="button" disabled={busy||recording||creating||!selections.length} onClick={()=>apply(selections,()=>{set({});setExcluded({});setSkipped(new Set());setShowSkipped(false);search("");listen("");add("");rename("");report("")})}>{inbox&&selectedPayments?t("Save")+" · "+selectedPayments+" "+t("payments"):t(saved?"Save":"Apply")+" ("+selections.length+")"}</button>
  </footer></div></details>
 }

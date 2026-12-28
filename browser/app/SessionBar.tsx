@@ -50,9 +50,9 @@ export default function SessionBar() {
     return () => obs.disconnect();
   }, []);
   return (
-    <div
+    <div className="session-note"
       style={{
-        background: "#103734",
+        background: "var(--binding)",
         color: "white",
         display: "flex",
         justifyContent: "center",
@@ -72,7 +72,7 @@ export default function SessionBar() {
       </span>
       <button
         style={{
-          background: "#c6f6df",
+          background: "#ffdcc5",
           color: "#103734",
           borderRadius: 16,
           padding: "4px 12px",

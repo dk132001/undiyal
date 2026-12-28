@@ -1,5 +1,6 @@
 "use client";
 
+import {Tumbler} from "../Pot";
 import {
   AlertTriangle,
   Lightbulb,
@@ -67,61 +68,29 @@ export function HomeSummaryCard({
         </h2>
       </header>
 
-      <div className="home-summary-primary">
-        <div className="bento-card-title">{t("home.confirmed")}</div>
-        <strong className="hero-figure tabular-amount">
-          {formatINR(netSpendPaise)}
-        </strong>
-        <p className="hero-sub">{t("home.confirmedNote")}</p>
+      <div className="accounts-spread">
+        <div className="home-summary-primary">
+          <Tumbler/>
+          <div className="amount-label">{showToday ? t(isOverToday?"home.overToday":"home.leftToday") : t("home.confirmed")}</div>
+          <strong className={showToday?"lead-value":"hero-figure tabular-amount"}>{formatINR(showToday?Math.abs(todayLeftPaise):netSpendPaise)}</strong>
+          {showToday ? <>
+            <p>{t("home.spentToday")} <b>{formatINR(spentTodayPaise)}</b> / {formatINR(dailyLimitPaise)}</p>
+            <div className="usage"><progress aria-label={t("home.todayLimit")} max={dailyLimitPaise} value={spentTodayPaise}/><b>{Math.round(100*spentTodayPaise/dailyLimitPaise)}%</b></div>
+          </>:<p>{t("home.confirmedNote")}</p>}
+        </div>
+        <div className="home-summary-budget" data-wide={Math.max(Math.abs(netSpendPaise),Math.abs(remainingPaise))>=10000000}>
+          {hasBudget ? <>
+            <div className="amount-label">{t(isOverBudget?"home.overBudget":"home.leftBudget")}</div>
+            <strong className={isOverBudget?"lead-value home-summary-over":"lead-value"}>{formatINR(Math.abs(remainingPaise))}</strong>
+            <p className="spent-pair"><span>{t("home.confirmed")}</span> <b className={showToday?"hero-figure tabular-amount":undefined}>{formatINR(netSpendPaise)}</b> <span><span className="budget-slash">/ </span><span className="budget-caption">{t("ui.budgets")} · </span>{formatINR(overallBudget)}</span></p>
+            <div className="usage"><progress aria-label={monthLabel} value={Math.max(0,netSpendPaise)} max={overallBudget}/><b>{Math.round(100*netSpendPaise/overallBudget)}%</b></div>
+          </> : <>
+            <div className="amount-label">{t("ui.budgets")}</div>
+            <p>{t("home.noBudget")}</p>
+            <button type="button" className="btn-ghost" onClick={onOpenBudgets}><Wallet size={15}/>{t("home.setLimit")}</button>
+          </>}
+        </div>
       </div>
-
-      <div className="home-summary-budget">
-        {hasBudget ? (
-          <p
-            className={`home-summary-budget-line${
-              isOverBudget ? " home-summary-over" : ""
-            }`}
-          >
-            <span>
-              {isOverBudget ? t("home.overBudget") : t("home.leftBudget")}
-            </span>{" "}
-            <strong className="tabular-amount">
-              {formatINR(Math.abs(remainingPaise))}
-            </strong>
-          </p>
-        ) : (
-          <div className="inline-row home-summary-budget-empty">
-            <p className="hero-sub">{t("home.noBudget")}</p>
-            <button
-              type="button"
-              className="btn-ghost btn-sm"
-              onClick={onOpenBudgets}
-            >
-              <Wallet size={13} aria-hidden="true" /> {t("home.setLimit")}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {showToday ? (
-        <dl className="home-summary-today">
-          <div>
-            <dt>{t("home.todayLimit")}</dt>
-            <dd className="tabular-amount">{formatINR(dailyLimitPaise)}</dd>
-          </div>
-          <div>
-            <dt>{t("home.spentToday")}</dt>
-            <dd className="tabular-amount">{formatINR(spentTodayPaise)}</dd>
-          </div>
-          <div className={isOverToday ? "home-summary-over" : undefined}>
-            <dt>{isOverToday ? t("home.overToday") : t("home.leftToday")}</dt>
-            <dd className="tabular-amount">
-              {formatINR(Math.abs(todayLeftPaise))}
-            </dd>
-          </div>
-        </dl>
-      ) : null}
-
       <dl className="home-summary-secondary">
         <div>
           <dt>{t("home.moneyOut")}</dt>
