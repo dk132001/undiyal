@@ -1,8 +1,14 @@
 "use client";
 
-import { formatINR, type AiCategorizePreview, type InsightsData } from "./types";
+import { useMemo } from "react";
+import { forecastMonthlyBills } from "../finance";
+import { formatINR, type AiCategorizePreview, type InsightsData, type Row } from "./types";
 
 export type InsightsCardProps = {
+  rows?: Row[];
+  filterAccount?: string;
+  from?: string;
+  to?: string;
   insightsData: InsightsData;
   insightBullets: string[];
   insightMode: "offline" | "sarvam";
@@ -20,6 +26,10 @@ export type InsightsCardProps = {
 };
 
 export function InsightsCard({
+  rows = [],
+  filterAccount = "all",
+  from = "",
+  to = "",
   insightsData,
   insightBullets,
   insightMode,
@@ -35,6 +45,8 @@ export function InsightsCard({
   onSendAiCategorize,
   onCloseAiCatPreview,
 }: InsightsCardProps) {
+  const forecast = useMemo(() => forecastMonthlyBills(rows, filterAccount, from, to),
+    [rows, filterAccount, from, to]);
   const showSavedPreview =
     aiCatPreview !== null && aiCatPreview.target === "saved";
   const allCandidatesUnchecked =
@@ -163,6 +175,22 @@ export function InsightsCard({
           ))}
         </div>
       ) : null}
+
+      {forecast.length > 0 && (
+        <details className="insights-narrative">
+          <summary>Expected repeat payments · {forecast.length} · {formatINR(forecast.reduce((n,b) => n+b.paise,0))}</summary>
+          <small>Based on three consecutive months of similar charges. Check the dates with your provider. These estimates do not change your balance.</small>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {forecast.map((bill,i) => (
+              <li key={i}>
+                <time dateTime={bill.expectedDate}>{new Date(bill.expectedDate+"T00:00:00Z").toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric", timeZone:"UTC" })}</time>
+                {" · "}{bill.label} · <b className="tabular-amount">{formatINR(bill.paise)}</b>
+                <small> · Last paid {bill.lastDate}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {insightBullets.length > 0 ? (
         <div className="insights-narrative" aria-live="polite">

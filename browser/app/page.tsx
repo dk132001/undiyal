@@ -9,9 +9,10 @@ import {personal} from "./vaultControl"
 import {connected} from "./browser"
 import {sessionFetch,memory} from "./browser";
 import {SpendingReview} from "./components/SpendingReview";
+import {SavingsReview} from "./components/SavingsReview";
 import {SavingsCoach} from "./components/SavingsCoach";
 import { MerchantReview } from "./components/MerchantReview";
-import { learnedAliases } from "./localHint";
+import { iciciTitle, learnedAliases } from "./localHint";
 import { classifyStatement } from "./kanakku";
 import { StatementReview } from "./components/StatementReview";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -104,6 +105,8 @@ import {
 
 const price = formatINR;
 function merchantTitle(r: Row) {
+  const iciciName=iciciTitle(r.originalNarration||r.item);
+  if(iciciName)return iciciName;
   const raw = r.originalNarration || r.item;
   if (r.item !== raw) return r.item;
   const parts = raw.split("/").map(v => v.trim());
@@ -1133,7 +1136,7 @@ export default function Home() {
       return Object.keys(next).find(c=>c.toLowerCase()===name.toLowerCase())||name;
     }}
     categories={allCategories} accountName={accountNameForReview}
-    speak={(accept,hint)=>recording?recorder.current?.stop():work(()=>startVoice(accept,true,false,undefined,false,hint))}
+    speak={(accept,hint,onError)=>recording?recorder.current?.stop():work(async()=>{try{await startVoice(accept,true,false,onError,false,hint)}catch(e){onError?.("Microphone unavailable. Check permissions or choose a category.");throw e}})}
     apply={(changes,done)=>{
       setAiCatPreview(null);
       if(!saved){
@@ -1831,7 +1834,8 @@ export default function Home() {
                     }}
                   />
                 )}
-                {insightsData && <SpendingReview data={insightsData} month={selectedMonth} months={monthIndex.options} types={types} options={allCategories} jump={m=>{setSelectedMonth(m);setFilterFrom(m+"-01");setFilterTo(monthEnd(m))}} save={(name,kind)=>work(async()=>{applyBatch(await api("category-types",JSON.stringify({name,kind})));notify("Saved category: "+name)})}/>}
+                {insightsData && <SavingsReview rows={rows} scope={filterAccount} key={["review",filterAccount,filterFrom,filterTo].join("|")} purchases={ledgerTotals.netPurchases ?? []} data={insightsData} kinds={types} today={todayISO} tamil={setup.language==="ta"} period={monthScope?formatMonthLabel(selectedMonth):filterFrom+" – "+filterTo} review={reviewCount?()=>setInbox(true):undefined}/>}
+                {insightsData && <SpendingReview rows={rows} accounts={accounts} scope={filterAccount} monthScope={monthScope} today={todayISO} tamil={setup.language==="ta"} data={insightsData} month={selectedMonth} months={monthIndex.options} types={types} options={allCategories} jump={m=>{setSelectedMonth(m);setFilterFrom(m+"-01");setFilterTo(monthEnd(m))}} save={(name,kind)=>work(async()=>{applyBatch(await api("category-types",JSON.stringify({name,kind})));notify("Saved category: "+name)})}/>}
                 {insightsData && <SavingsCoach key={[filterAccount,filterFrom,filterTo].join("|")} api={api} data={insightsData} scope={filterAccount} account={accounts.find(a=>a.id===filterAccount)?.name||"All accounts"} pct={savingPct} rate={setSavingPct}/>}
               </>
             ) : null}
@@ -2219,7 +2223,7 @@ export default function Home() {
               <>
                 {/* Insights & Trends Row */}
                 {insightsData ? (
-          <InsightsCard
+          <InsightsCard rows={rows} filterAccount={filterAccount} from={filterFrom} to={filterTo}
             insightsData={insightsData}
             insightBullets={insightBullets}
             insightMode={insightMode}

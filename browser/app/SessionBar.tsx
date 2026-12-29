@@ -1,10 +1,12 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
-import { personal, lockVault, isSaving } from "./vaultControl";
+import { personal, lockVault, isSaving, downloadPersonalVault } from "./vaultControl";
 import { connect, hostedAI } from "./browser";
 export default function SessionBar() {
   const vault = personal();
   const [saving, setSaving] = useState(isSaving);
+  const [exporting, setExporting] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
   useEffect(() => {
     if (!vault) return;
     const status = () => setSaving(isSaving());
@@ -70,6 +72,26 @@ export default function SessionBar() {
             : "Personal Vault · Encrypted on device · Locks after 5 min idle"
           : "Private session · Reload clears data"}
       </span>
+      {vault && (
+        <button
+          type="button"
+          style={{ color: "inherit", background: "transparent", textDecoration: "underline" }}
+          disabled={saving || exporting}
+          onClick={async () => {
+            setExporting(true);
+            try {
+              await downloadPersonalVault();
+              setBackupMessage("Check Downloads for the .undiyal file. Restore in a browser with no vault using this vault’s passphrase. Copies don’t sync.");
+            } catch (error) {
+              setBackupMessage(error instanceof Error ? error.message : "Backup unavailable. Try again.");
+            } finally {
+              setExporting(false);
+            }
+          }}
+        >
+          {exporting ? "Preparing…" : "Back up vault"}
+        </button>
+      )}
       <button
         style={{
           background: "#ffdcc5",
@@ -91,6 +113,12 @@ export default function SessionBar() {
       >
         {vault ? "Lock vault" : "End session"}
       </button>
+      {backupMessage && (
+        <div role="status" style={{ flexBasis: "100%", textAlign: "center" }}>
+          {backupMessage}{" "}
+          <button type="button" style={{ color: "inherit", background: "transparent" }} onClick={() => setBackupMessage("")}>Dismiss</button>
+        </div>
+      )}
       <dialog
         ref={dialog}
         style={{

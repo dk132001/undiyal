@@ -30,7 +30,7 @@ self.finish = (id, status, body) => {
   changed = undefined;
 };
 const go = new Go();
-const ready = fetch("./engine.wasm?v=5")
+const ready = fetch("./engine.wasm?v=6")
   .then((r) => r.arrayBuffer())
   .then((bytes) => WebAssembly.instantiate(bytes, go.importObject))
   .then(({ instance }) => {

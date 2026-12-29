@@ -584,6 +584,20 @@ const ta: Dict = {
 };
 
 const hi: Dict = {
+  "onboard.private": "डिफ़ॉल्ट रूप से निजी",
+  "onboard.welcomeTitle": "अपने पैसों का हिसाब शुरू करें",
+  "onboard.welcomeSub": "बैंक स्टेटमेंट लाएँ, खर्च जोड़ें या उदाहरण देखें। सेटअप ज़रूरी नहीं है।",
+  "onboard.importCta": "स्टेटमेंट लाएँ",
+  "onboard.addCta": "खर्च जोड़ें",
+  "onboard.exampleCta": "उदाहरण देखें",
+  "onboard.exampleHint": "इसमें 21 काल्पनिक भुगतान हैं।",
+  "onboard.skip": "अभी सेटअप छोड़ें",
+  "onboard.personalize": "आय, खाते और भाषा चुनें",
+  "onboard.personalizeHint": "इन्हें बाद में टूल्स में बदल सकते हैं।",
+  "onboard.backToStart": "शुरुआत पर लौटें",
+  "onboard.languageLabel": "ऐप की भाषा",
+  "onboard.moreVoiceLangs": "बोलकर जवाब देने की अन्य भाषाएँ",
+  "onboard.privateNote": "खाता अभी खाली है। हिसाब इसी डिवाइस पर रहता है।",
   "common.next": "आगे",
   "common.back": "पीछे",
   "common.skip": "छोड़ें",
@@ -760,6 +774,20 @@ const hi: Dict = {
 };
 
 const te: Dict = {
+  "onboard.private": "మీ వివరాలు గోప్యంగా ఉంటాయి",
+  "onboard.welcomeTitle": "మీ డబ్బు లెక్కలు మొదలుపెట్టండి",
+  "onboard.welcomeSub": "స్టేట్‌మెంట్ తీసుకురండి, ఖర్చు నమోదు చేయండి లేదా ఉదాహరణ చూడండి. సెటప్ తప్పనిసరి కాదు.",
+  "onboard.importCta": "స్టేట్‌మెంట్ దిగుమతి",
+  "onboard.addCta": "ఖర్చు నమోదు",
+  "onboard.exampleCta": "ఉదాహరణ చూడండి",
+  "onboard.exampleHint": "ఇందులో 21 ఊహాజనిత చెల్లింపులు ఉన్నాయి.",
+  "onboard.skip": "ప్రస్తుతానికి సెటప్ దాటవేయండి",
+  "onboard.personalize": "ఆదాయం, ఖాతాలు, భాష ఎంచుకోండి",
+  "onboard.personalizeHint": "తర్వాత టూల్స్‌లో మార్చవచ్చు.",
+  "onboard.backToStart": "మొదటికి వెళ్లండి",
+  "onboard.languageLabel": "యాప్ భాష",
+  "onboard.moreVoiceLangs": "వాయిస్ సమాధానాలకు మరిన్ని భాషలు",
+  "onboard.privateNote": "ప్రస్తుతం లెక్కలు ఖాళీగా ఉన్నాయి. అవి ఈ పరికరంలోనే ఉంటాయి.",
   "common.next": "తర్వాత",
   "common.back": "వెనుకకు",
   "common.skip": "దాటవేయి",
@@ -935,6 +963,20 @@ const te: Dict = {
 };
 
 const kn: Dict = {
+  "onboard.private": "ನಿಮ್ಮ ವಿವರಗಳು ಖಾಸಗಿಯಾಗಿರುತ್ತವೆ",
+  "onboard.welcomeTitle": "ನಿಮ್ಮ ಹಣದ ಲೆಕ್ಕ ಪ್ರಾರಂಭಿಸಿ",
+  "onboard.welcomeSub": "ಸ್ಟೇಟ್‌ಮೆಂಟ್ ಆಮದು ಮಾಡಿ, ಖರ್ಚು ಸೇರಿಸಿ ಅಥವಾ ಉದಾಹರಣೆ ನೋಡಿ. ಸೆಟಪ್ ಕಡ್ಡಾಯವಲ್ಲ.",
+  "onboard.importCta": "ಸ್ಟೇಟ್‌ಮೆಂಟ್ ಆಮದು ಮಾಡಿ",
+  "onboard.addCta": "ಖರ್ಚು ಸೇರಿಸಿ",
+  "onboard.exampleCta": "ಉದಾಹರಣೆ ನೋಡಿ",
+  "onboard.exampleHint": "ಇದರಲ್ಲಿ 21 ಕಾಲ್ಪನಿಕ ಪಾವತಿಗಳಿವೆ.",
+  "onboard.skip": "ಈಗ ಸೆಟಪ್ ಬಿಟ್ಟುಬಿಡಿ",
+  "onboard.personalize": "ಆದಾಯ, ಖಾತೆಗಳು ಮತ್ತು ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ",
+  "onboard.personalizeHint": "ನಂತರ ಟೂಲ್ಸ್‌ನಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.",
+  "onboard.backToStart": "ಆರಂಭಕ್ಕೆ ಹಿಂತಿರುಗಿ",
+  "onboard.languageLabel": "ಆ್ಯಪ್ ಭಾಷೆ",
+  "onboard.moreVoiceLangs": "ಧ್ವನಿ ಉತ್ತರಗಳಿಗೆ ಇನ್ನಷ್ಟು ಭಾಷೆಗಳು",
+  "onboard.privateNote": "ಸದ್ಯ ಲೆಕ್ಕ ಖಾಲಿಯಿದೆ. ನಿಮ್ಮ ಲೆಕ್ಕ ಈ ಸಾಧನದಲ್ಲೇ ಇರುತ್ತದೆ.",
   "common.next": "ಮುಂದೆ",
   "common.back": "ಹಿಂದೆ",
   "common.skip": "ಬಿಟ್ಟುಬಿಡಿ",
@@ -1110,6 +1152,20 @@ const kn: Dict = {
 };
 
 const ml: Dict = {
+  "onboard.private": "വിവരങ്ങൾ സ്വകാര്യമാണ്",
+  "onboard.welcomeTitle": "പണത്തിന്റെ കണക്ക് തുടങ്ങാം",
+  "onboard.welcomeSub": "സ്റ്റേറ്റ്മെന്റ് ചേർക്കുക, ചെലവ് രേഖപ്പെടുത്തുക അല്ലെങ്കിൽ ഉദാഹരണം കാണുക. സജ്ജീകരണം നിർബന്ധമില്ല.",
+  "onboard.importCta": "സ്റ്റേറ്റ്മെന്റ് ചേർക്കുക",
+  "onboard.addCta": "ചെലവ് രേഖപ്പെടുത്തുക",
+  "onboard.exampleCta": "ഉദാഹരണം കാണുക",
+  "onboard.exampleHint": "ഇതിൽ 21 സാങ്കൽപ്പിക ഇടപാടുകളുണ്ട്.",
+  "onboard.skip": "സജ്ജീകരണം ഇപ്പോൾ ഒഴിവാക്കുക",
+  "onboard.personalize": "വരുമാനം, അക്കൗണ്ടുകൾ, ഭാഷ എന്നിവ തിരഞ്ഞെടുക്കുക",
+  "onboard.personalizeHint": "പിന്നീട് ടൂൾസിൽ മാറ്റാം.",
+  "onboard.backToStart": "തുടക്കത്തിലേക്ക് മടങ്ങുക",
+  "onboard.languageLabel": "ആപ്പിന്റെ ഭാഷ",
+  "onboard.moreVoiceLangs": "ശബ്ദമറുപടികൾക്കായി കൂടുതൽ ഭാഷകൾ",
+  "onboard.privateNote": "ഇപ്പോൾ കണക്ക് ശൂന്യമാണ്. വിവരങ്ങൾ ഈ ഉപകരണത്തിൽ തന്നെ തുടരും.",
   "common.next": "അടുത്തത്",
   "common.back": "പിന്നോട്ട്",
   "common.skip": "ഒഴിവാക്കുക",

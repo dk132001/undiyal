@@ -204,6 +204,10 @@ export async function unlockVault(
 ): Promise<{ session: VaultSession; data: Uint8Array }> {
   const saved = await readVault();
   if (!saved) throw Error("No Personal Vault found in this browser profile.");
+  return decryptEnvelope(saved, pass);
+}
+
+async function decryptEnvelope(saved: Envelope, pass: string) {
   const { salt, revision, iv, ciphertext } = saved;
   const key = await derive(pass, salt);
   try {
@@ -218,6 +222,44 @@ export async function unlockVault(
       "Incorrect passphrase or damaged vault. The saved copy was not changed.",
     );
   }
+}
+
+// Portable copy of the persisted, authenticated envelope. No plaintext,
+// session key, filename, account details or service credentials in the header.
+const magic = encoder.encode("UNDYVLT1");
+const headerSize = 44; // magic 8, revision 8, salt 16, IV 12
+const maxFileSize = 64 * 1024 * 1024;
+
+export async function exportVaultFile(session: VaultSession): Promise<Blob> {
+  const saved = await readVault();
+  if (!saved || saved.revision !== session.revision ||
+      !saved.salt.every((n, i) => n === session.salt[i]))
+    throw Error("Vault changed. Unlock the latest copy and retry.");
+  if (saved.ciphertext.byteLength + headerSize > maxFileSize)
+    throw Error("This vault exceeds the 64 MB backup limit.");
+  const header = new Uint8Array(headerSize);
+  header.set(magic);
+  new DataView(header.buffer).setFloat64(8, saved.revision);
+  header.set(saved.salt, 16);
+  header.set(saved.iv, 32);
+  return new Blob([header, saved.ciphertext], { type: "application/octet-stream" });
+}
+
+export async function readVaultFile(file: Blob, pass: string) {
+  if (file.size < headerSize + 16 || file.size > maxFileSize)
+    throw Error("Invalid backup size.");
+  const buffer = await file.arrayBuffer();
+  const header = new Uint8Array(buffer, 0, headerSize);
+  if (!magic.every((n, i) => header[i] === n)) throw Error("Unknown backup format.");
+  const saved: Envelope = {
+    version: VERSION,
+    revision: new DataView(buffer).getFloat64(8),
+    salt: header.slice(16, 32),
+    iv: header.slice(32),
+    ciphertext: buffer.slice(headerSize),
+  };
+  validate(saved);
+  return decryptEnvelope(saved, pass);
 }
 
 export async function saveVault(

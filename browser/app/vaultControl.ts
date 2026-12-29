@@ -2,6 +2,9 @@ import {
   createVault,
   unlockVault,
   saveVault,
+  exportVaultFile,
+  readVaultFile,
+  vaultExists,
   type VaultSession,
 } from "./vault";
 type Snapshot = {
@@ -31,14 +34,15 @@ export function beginGuest() {
   mode = "private";
 }
 const encode = () => new TextEncoder().encode(JSON.stringify(snapshot));
-export async function beginVault(pass: string, create: boolean) {
+export async function beginVault(pass: string, create: boolean, backup?: File) {
   if (mode !== "closed") throw Error("Already open");
+  if (backup && (create || await vaultExists())) throw Error("Vault already exists");
   let restored: Snapshot = { version: 1, ledger: "", settings: {} };
   let next: VaultSession;
   if (create) {
     next = await createVault(pass, encode());
   } else {
-    const unlocked = await unlockVault(pass);
+    const unlocked = backup ? await readVaultFile(backup, pass) : await unlockVault(pass);
     try {
       restored = JSON.parse(
         new TextDecoder("utf-8", { fatal: true }).decode(unlocked.data),
@@ -50,6 +54,8 @@ export async function beginVault(pass: string, create: boolean) {
       restored?.version !== 1 ||
       typeof restored.ledger !== "string" ||
       !restored.settings ||
+      typeof restored.settings !== "object" ||
+      Array.isArray(restored.settings) ||
       Object.entries(restored.settings).some(
         ([k, v]) => !allowed.has(k) || typeof v !== "string",
       )
@@ -59,9 +65,39 @@ export async function beginVault(pass: string, create: boolean) {
   }
   const { restoreEngine } = await import("./browser");
   await restoreEngine(restored.ledger);
+  if (backup) {
+    // Validate in the isolated engine first. Create a fresh key and salt.
+    // createVault's add-only transaction rejects simultaneous vault creation.
+    const bytes = new TextEncoder().encode(JSON.stringify(restored));
+    try {
+      next = await createVault(pass, bytes);
+    } catch (e) {
+      discard();
+      throw e;
+    } finally {
+      bytes.fill(0);
+    }
+  }
   snapshot = restored;
   session = next;
   mode = "vault";
+}
+export async function downloadPersonalVault() {
+  await tail;
+  if (!session || isClosing() || isSaving()) throw Error("Unlock and wait for saves first.");
+  const revision = session.revision;
+  const blob = await exportVaultFile(session);
+  if (isClosing() || isSaving() || revision !== session?.revision)
+    throw Error("The vault changed during export. Try again.");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Undiyal-" + new Date().toISOString().slice(0, 10) + ".undiyal";
+  try {
+    a.click();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
 }
 function signal() {
   window.dispatchEvent(new Event("vault-status"));

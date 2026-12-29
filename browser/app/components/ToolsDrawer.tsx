@@ -748,7 +748,7 @@ export function ToolsDrawer({
               role="tabpanel"
               aria-label="Security and Backup"
             >
-              {personal()? <div className="tools-card stack"><b>Personal Vault · This browser only</b><p>Changes save automatically. Export a separate encrypted ledger backup before clearing this browser. Keep the backup passphrase somewhere safe. Upcoming bill reminders and display preferences are device-only.</p><button onClick={lockVault}>Lock now</button></div> : !lockEnabled ? (
+              {personal()? <div className="tools-card stack"><b>Personal Vault · This browser only</b><p>Changes save automatically. Use Back up vault in the session bar to include reminders and preferences. The JSON backup below covers the ledger only. Keep your passphrase safe.</p><button onClick={lockVault}>Lock now</button></div> : !lockEnabled ? (
                 <div className="tools-card inline-row">
                   <input
                     type="password"

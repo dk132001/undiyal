@@ -247,7 +247,7 @@ export function Onboarding({
 
   if (view === "welcome") {
     return (
-      <main className="onboard-shell">
+      <main className="onboard-shell" lang={language}>
         <section className="onboard-card onboard-welcome" aria-labelledby="onboard-title">
           <div className="onboard-meta">
             <span className="badge">

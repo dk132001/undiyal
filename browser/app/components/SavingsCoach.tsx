@@ -153,7 +153,7 @@ export function SavingsCoach({
       </div>
       <div>
         <div className="coachHead">
-          <strong>Savings opportunities</strong>
+          <strong>Compare a percentage cut</strong>
           <select
             aria-label="Reduction"
             value={pct}
@@ -178,7 +178,7 @@ export function SavingsCoach({
               </div>
             ))}
             <p>
-              Estimate from repeated flexible purchases. Large outliers are
+              Separate scenario. Don’t add this to the weekly challenge. Large outliers are
               excluded.{" "}
               {goal && left > 0
                 ? "This would cover " +

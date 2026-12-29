@@ -1,0 +1,55 @@
+name: Undiyal browser QA
+on:
+  push:
+    branches: [main]
+    paths: ['browser/**', '.github/workflows/browser.yml']
+  pull_request:
+    paths: ['browser/**', '.github/workflows/browser.yml']
+  workflow_dispatch:
+    inputs:
+      metered:
+        type: boolean
+        description: Run synthetic Sarvam tests with API credits
+        default: false
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: browser
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: browser/package-lock.json
+      - name: Restore pinned public browser assets
+        run: |
+          set -eo pipefail
+          ref=356ab40514f3aeb6cc0be663f0b055b1c08d9726
+          git fetch --no-tags --depth=1 https://github.com/dk132001/undiyal.git "$ref"
+          git -C .. archive "$ref" kanakku.wasm merchants.txt ocr groceries.wav | tar -x -C public
+      - run: npm ci
+      - run: node node_modules/playwright-core/cli.js install --with-deps firefox webkit
+      - run: npm run test:full
+      - run: npm run test:languages
+  sarvam:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.metered
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node tests/sarvam.mjs
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}

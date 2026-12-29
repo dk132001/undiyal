@@ -3,3 +3,5 @@ public/ocr/
 public/*.wasm
 public/wasm_exec.js
 public/merchants.txt
+
+test-results/

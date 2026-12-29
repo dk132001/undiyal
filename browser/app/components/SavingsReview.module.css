@@ -1,0 +1,12 @@
+.sheet{grid-column:1/-1;min-width:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sheet h2{margin:6px 0;font-size:clamp(20px,3vw,28px)}
+.sheet p{margin:8px 0;line-height:1.5}
+.sheet strong{font-size:1.35em}
+.sheet small,.sheet details{color:var(--ink-secondary);line-height:1.6}
+.line{border-top:1px solid var(--border-subtle);padding:16px 0}
+.line label{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer}
+.line input{width:18px;height:18px;accent-color:#087862;flex-shrink:0}
+.line b{margin-left:auto;white-space:nowrap}
+.sheet summary{cursor:pointer;padding:10px 0}
+.challenge{border-inline-start:3px solid #109c77;padding:12px 16px;background:rgba(16,156,119,.08)}
+@media(min-width:840px){.line{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px}.line>*{grid-column:1}.line button{grid-column:2;grid-row:1/4;align-self:center}}

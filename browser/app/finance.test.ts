@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   MONEY_MEANINGS,
   autoMeaning,
+  forecastMonthlyBills,
   isConsumptionRow,
   meaningLabel,
   meaningOf,
@@ -11,6 +12,32 @@ import {
   summarizeLedger,
 } from "./finance.ts";
 import { isExcludedCategory, type AccountInfo, type ExpenseRow } from "./input.ts";
+
+describe("monthly bill forecast", () => {
+  const history: ExpenseRow[] = ["2027-12-31","2028-01-31","2028-02-29"].map((date,i) => ({
+    date, id:String(i), item:"Stream", category:"Subscriptions", accountId:"one", paise:10000+i*100,
+  }));
+  const forecast=(rows:ExpenseRow[]) => forecastMonthlyBills(rows,"all","2028-02-01","2028-02-29");
+  it("projects month-end through leap February using the median charge",()=>{
+    assert.deepEqual(forecast(history),[{label:"Stream",category:"Subscriptions",paise:10100,lastDate:"2028-02-29",expectedDate:"2028-03-31"}]);
+    assert.equal(forecastMonthlyBills(history,"one","2028-03-01","2028-03-31")[0].expectedDate,"2028-03-31");
+    assert.equal(forecast([...history,{...history[2],date:"2028-03-31"}]).length,0);
+  });
+  it("rejects ambiguous cycles and movements",()=>{
+    for(const patch of [{accountId:"two"},{direction:"credit"},{deletedAt:"today"},{needsReview:true},{meaning:"transfer"},{paise:25000},{date:"2028-01-09"}]){
+      assert.deepEqual(forecast([history[0],{...history[1],...patch},history[2]]),[]);
+    }
+    assert.deepEqual(forecast([...history,history[0]]),[]);
+    assert.deepEqual(forecast(history.map(r=>({...r,category:"Personal transfer"}))),[]);
+  });
+  it("exposes only positive scoped net purchases locally and omits reversed bills",()=>{
+    const refund={...history[0],id:"r",date:"2028-03-01",category:"Refund",direction:"credit",matchedRefundTo:"2",paise:5000};
+    const totals=summarizeLedger([...history,refund],[],"one","2028-02-01","2028-02-29");
+    assert.deepEqual(totals.netPurchases,[{row:history[2],paise:5200}]);
+    assert.equal(JSON.stringify(totals).includes("Stream"),false);
+    assert.deepEqual(forecast([...history,refund]),[]);
+  });
+});
 
 const noIds = (summary: { uncertainRefundIds?: string[]; unmatchedSettlementIds?: string[]; unmatchedTransferIds?: string[] }) => ({
   uncertain: summary.uncertainRefundIds ?? [],

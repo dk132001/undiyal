@@ -16,7 +16,7 @@ import { vaultExists } from "./vault";
 import { beginGuest, beginVault } from "./vaultControl";
 import styles from "./VaultGate.module.css";
 
-type Stage = "choose" | "create" | "unlock" | "open";
+type Stage = "choose" | "create" | "unlock" | "restore" | "open";
 type Storage = "checking" | "empty" | "existing" | "unavailable";
 
 // Cloud AI opt-in is independent of the local encrypted storage choice.
@@ -27,6 +27,7 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const [visible, setVisible] = useState(false);
   const pass = useRef<HTMLInputElement>(null);
+  const backup = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const vaultButton = useRef<HTMLButtonElement>(null);
@@ -62,6 +63,11 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
     if (started.current || busy) return;
     const value = pass.current?.value ?? "";
     const create = stage === "create";
+    const file = stage === "restore" ? backup.current?.files?.[0] : undefined;
+    if (stage === "restore" && !file) {
+      setError("Choose your .undiyal file.");
+      return;
+    }
     if (create && value.trim().length < 12) {
       setError("Use at least 12 characters, excluding spaces at either end.");
       pass.current?.focus();
@@ -77,14 +83,16 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
     setError("");
     setVisible(false);
     try {
-      await beginVault(value, create);
+      await beginVault(value, create, file);
       form.current?.reset();
       setStage("open");
     } catch {
       form.current?.reset();
       started.current = false;
       setError(
-        create
+        file
+          ? "Could not restore. Check the file, passphrase and available space. Reload if another tab created a vault."
+          : create
           ? "Could not create the vault. Check browser storage permissions and reload to check for an existing vault."
           : "Could not unlock this vault. Check your passphrase and try again.",
       );
@@ -96,6 +104,7 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
   if (stage === "open") return <>{children}</>;
   const existing = storage === "existing";
   const creating = stage === "create";
+  const restoring = stage === "restore";
 
   return (
     <main className={styles.screen}>
@@ -135,6 +144,11 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
                         ? "Unlock vault"
                         : "Create vault"}
                     <ArrowRight aria-hidden size={18} />
+                  </button>
+                )}
+                {storage === "empty" && (
+                  <button className={styles.secondary} type="button" onClick={() => setStage("restore")}>
+                    Restore encrypted vault
                   </button>
                 )}
               </section>
@@ -184,15 +198,23 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
               <ArrowLeft aria-hidden size={16} /> Back
             </button>
             <h1>
-              {creating
+              {restoring ? "Restore encrypted vault" : creating
                 ? "Create your personal vault"
                 : "Unlock your personal vault"}
             </h1>
             <p id="vault-details">
-              {creating
+              {restoring
+                ? "Choose your own .undiyal file (up to 64 MB) and enter its original vault passphrase. This creates an independent copy in this browser. Changes won’t sync."
+                : creating
                 ? "Use a unique passphrase of at least 12 characters. Save it somewhere safe. Undiyal cannot recover a forgotten passphrase."
                 : "Enter the passphrase for this browser’s vault. There is no account reset or passphrase recovery."}
             </p>
+            {restoring && (
+              <>
+                <label htmlFor="vault-file">Encrypted vault file</label>
+                <input id="vault-file" type="file" ref={backup} accept=".undiyal" disabled={busy} required />
+              </>
+            )}
             <label htmlFor="vault-password">Passphrase</label>
             <div className={styles.password}>
               <input
@@ -200,7 +222,7 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
                 aria-describedby="vault-details"
                 type={visible ? "text" : "password"}
                 required
-                autoFocus
+                autoFocus={!restoring}
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
@@ -245,7 +267,7 @@ export default function VaultGate({ children }: { children: React.ReactNode }) {
             )}
             {error && <p role="alert">{error}</p>}
             <button type="submit" disabled={busy}>
-              {busy
+              {restoring ? (busy ? "Restoring…" : "Restore on this device") : busy
                 ? creating
                   ? "Creating…"
                   : "Unlocking…"

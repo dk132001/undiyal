@@ -4,7 +4,12 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build --webpack",
-    "start": "next start -H 127.0.0.1"
+    "start": "next start -H 127.0.0.1",
+    "test": "node tests/run.mjs",
+    "test:live": "node tests/run.mjs --live",
+    "test:full": "node tests/run.mjs --build",
+    "test:languages": "node tests/languages.mjs",
+    "test:sarvam": "node tests/sarvam.mjs"
   },
   "dependencies": {
     "@types/node": "^26.6.12",
@@ -18,6 +23,7 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "playwright-core": "1.66.1",
     "prettier": "^3.10.3"
   }
 }

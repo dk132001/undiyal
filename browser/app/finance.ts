@@ -16,6 +16,8 @@ export type MoneyMeaning =
 
 export type LedgerTotals = {
   summary: SummaryResult;
+  /** Local drill-down only. Excluded from object spreads and JSON serialization. */
+  netPurchases?: { row: ExpenseRow; paise: number }[];
   // Net consumption by original purchase category, sorted desc paise then category asc, >0 only.
   categories: [string, number][];
   // YYYY-MM net consumption by original purchase month, sorted ym desc, >0 only.
@@ -522,10 +524,12 @@ export function summarizeLedger(
   const categoryTotals = new Map<string, number>();
   const monthlyTotals = new Map<string, number>();
   const dailyTotals = new Map<string, number>();
+  const netPurchases: NonNullable<LedgerTotals["netPurchases"]> = [];
   for (const d of scopedSpending) {
     const refund = matchedRefundByDebit.get(d) ?? 0;
     refundsPaise += refund;
     const net = d.paise - refund;
+    if (net > 0) netPurchases.push({ row: d.row, paise: net });
     const category = d.row.category;
     const month = (d.row.date || "").slice(0, 7);
     const date = d.row.date || "";
@@ -593,7 +597,9 @@ export function summarizeLedger(
     summary.unmatchedTransferIds = unmatchedTransferIds;
   }
 
-  return { summary, categories, monthly, daily };
+  return Object.defineProperty({ summary, categories, monthly, daily }, "netPurchases", {
+    value: netPurchases, enumerable: false,
+  });
 }
 
 export function netSpending(
@@ -603,4 +609,72 @@ export function netSpending(
   to: string,
 ): number {
   return summarizeLedger(rows, [], accountId, from, to).summary.netSpendPaise;
+}
+
+export type BillForecast = {
+  label: string;
+  category: string;
+  expectedDate: string;
+  paise: number;
+  lastDate: string;
+};
+
+// Project a single unpaid cycle from three adjacent monthly charges. This is
+// independent of ledger totals; it never creates a debit or a reminder.
+export function forecastMonthlyBills(
+  rows: ExpenseRow[], accountId: string, from: string, to: string,
+): BillForecast[] {
+  if (!/^\d{4}-\d{2}-01$/.test(from)) return [];
+  const start = new Date(from + "T00:00:00Z");
+  if (isNaN(start.getTime())) return [];
+  const cycle = (offset: number, day: number) =>
+    new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + offset, day));
+  const iso = (date: Date) => date.toISOString().slice(0,10);
+  if (to !== iso(cycle(1,0))) return [];
+  const months = [-3,-2,-1,0,1].map(i => iso(cycle(i,1)).slice(0,7));
+  const days = months.map((_,i) => cycle(i-2,0).getUTCDate());
+  const groups = new Map<string, ExpenseRow[][]>();
+  const reversed = new Set<string>();
+  for (const r of rows) {
+    if (r.deletedAt || (accountId && accountId !== "all" && accountOf(r) !== accountId)) continue;
+    if (r.direction === "credit") {
+      if (r.matchedRefundTo) reversed.add(r.matchedRefundTo);
+      continue;
+    }
+    const month = months.indexOf(r.date?.slice(0,7));
+    if (month < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) ||
+        +r.date.slice(8) < 1 || +r.date.slice(8) > days[month]) continue;
+    const merchant = r.merchantKey?.trim() || normMerchant(r.payee || r.item);
+    if (!merchant || /^(upi(?: payment)?|unknown|payment|other|cash)$/i.test(merchant)) continue;
+    const key = JSON.stringify([accountOf(r), merchant]);
+    let group = groups.get(key);
+    if (!group) groups.set(key,group = months.map(() => []));
+    group[month].push(r);
+  }
+  const bills: BillForecast[] = [];
+  const median = (a: number[]) => a.sort((x,y)=>x-y)[1];
+  for (const group of groups.values()) {
+    // If the selected month has no debit, project into that month instead.
+    const target = group[3].length ? 4 : 3;
+    if (group[target].length) continue;
+    const history = group.slice(target-3,target);
+    if (history.some(month => month.length !== 1)) continue;
+    const paid = history.map(month => month[0]);
+    const last = paid[2];
+    const category = normCategory(last.category);
+    if (!category || /^(other|personal transfer|refund|income|uncategorized)$/.test(category) ||
+        paid.some(r => !isConsumptionRow(r) || r.needsReview || reversed.has(r.id || "") ||
+          normCategory(r.category) !== category || !Number.isSafeInteger(r.paise) || r.paise <= 0)) continue;
+    const paise = median(paid.map(r=>r.paise));
+    const dates = paid.map(r=>+r.date.slice(8));
+    const monthEnd = dates.every((day,i) => day === days[target-3+i]);
+    if (Math.max(...dates)-Math.min(...dates)>5 ||
+        paid.some(r=>Math.abs(r.paise-paise)>paise*0.15)) continue;
+    const day = monthEnd ? days[target] : Math.min(days[target],median(dates));
+    const raw = last.payee || last.item || "";
+    const label = /[@/]|[0-9]{5,}|^(upi|neft|imps)\b/i.test(raw) ? last.category : raw;
+    bills.push({label: label || last.category, category:last.category, paise,
+      expectedDate:months[target]+"-"+String(day).padStart(2,"0"), lastDate:last.date});
+  }
+  return bills.sort((a,b)=>compareText(a.expectedDate,b.expectedDate) || b.paise-a.paise);
 }

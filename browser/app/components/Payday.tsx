@@ -7,6 +7,7 @@ import {
   paise,
 } from "../afford";
 import { summarizeLedger } from "../finance";
+import { paydayAllowance } from "../monthReview";
 import { formatINR as money, type Row } from "./types";
 import type { UpcomingBill } from "./BentoTelemetry";
 import { memory } from "../browser";
@@ -66,19 +67,25 @@ export function Payday({
   const [price, buy] = useState("");
   const p = draft || plan || initial("monthly");
   const period = windowFor(p.kind, today, p.anchor, p.end);
-  const summary = useMemo(
+  const totals = useMemo(
     () =>
       period
-        ? summarizeLedger(rows, [], "all", period.start, today).summary
+        ? summarizeLedger(rows, [], "all", period.start, today)
         : null,
     [rows, period?.start, today],
   );
+  const summary = totals?.summary;
   const spent = summary?.netSpendPaise ?? 0;
+  const spentToday = totals?.daily[today] ?? 0;
   const billsDue = period ? unpaidBefore(bills, period.next) : 0;
   const result = period
     ? estimate(p.income, p.reserve, spent, billsDue, period.days)
     : null;
   const cost = paise(price);
+  const pace = period && result ? paydayAllowance(result.room, spentToday, period.days) : null;
+  const purchase = period && result && cost ? paydayAllowance(result.room, spentToday, period.days,cost) : null;
+  const due = useMemo(()=>period ? bills.filter(b=>!b.paid && b.dueDate<period.next)
+    .sort((a,b)=>a.dueDate.localeCompare(b.dueDate)) : [],[bills,period?.next]);
   const line = (label: string, n: number) => (
     <div
       style={{
@@ -175,7 +182,7 @@ export function Payday({
           </label>
         </div>
       )}
-      {period && result && summary ? (
+      {period && result && summary && pace ? (
         <>
           <small>
             {date(period.start)} → {date(period.next)} ·{" "}
@@ -186,10 +193,11 @@ export function Payday({
               {money(Math.abs(result.room))}{" "}
               {result.room < 0 ? tx("short", "பற்றாக்குறை") : tx("left", "மீதம்")}
             </strong>
-            <div>
-              {money(result.daily)} {tx("per day", "தினமும்")} · {period.days}{" "}
-              {tx("days including today", "நாட்கள், இன்று உட்பட")}
-            </div>
+            {line(tx("Today's allowance", "இன்றைய வரம்பு"),pace.allowance)}
+            {line(tx("Spent today", "இன்றைய செலவு"),spentToday)}
+            {line(tx("Left to spend today", "இன்று செலவிட மீதம்"),pace.todayLeft)}
+            {pace.tomorrow!==null && line(tx("Per day from tomorrow", "நாளை முதல் தினமும்"),pace.tomorrow)}
+            <small>{period.days} {tx("days including today. This sets aside equal daily shares and deducts today’s spending once.", "நாட்கள், இன்று உட்பட. ஒவ்வொரு நாளுக்கும் சமமாகப் பிரித்து, இன்றைய செலவு ஒருமுறை கழிக்கப்பட்டது.")}</small>
           </div>
           <details>
             <summary>{tx("How this is calculated", "கணக்கீடு")}</summary>
@@ -200,6 +208,8 @@ export function Payday({
               -billsDue,
             )}
             {line(tx("Savings reserve", "சேமிப்பு"), -paise(p.reserve)!)}
+            {due.length>0&&<ul>{due.map(b=><li key={b.id}>{b.title} · {date(b.dueDate)} · {money(b.paise)}
+              {b.dueDate<today&&tx(" · Overdue"," · தேதி கடந்தது")}</li>)}</ul>}
             <small>
               {tx(
                 "Uses spending through today and bills marked unpaid. Excludes the next payday. Check for missing entries and already paid bills. Monthly limits are separate.",
@@ -227,11 +237,18 @@ export function Payday({
                 />
               </label>
               {price &&
-                (cost
-                  ? line(
+                (purchase
+                  ? <div role="status">{line(
                       tx("After purchase", "வாங்கிய பிறகு"),
                       result.room - cost,
-                    )
+                    )}
+                    {purchase.shortfall>0
+                      ? line(tx("Shortfall before payday","சம்பள நாள் வரை பற்றாக்குறை"),purchase.shortfall)
+                      : <>
+                        {line(tx("Left today after purchase","வாங்கிய பின் இன்று மீதம்"),purchase.todayLeft)}
+                        {purchase.tomorrow!==null&&line(tx("Per day from tomorrow","நாளை முதல் தினமும்"),purchase.tomorrow)}
+                      </>}
+                    </div>
                   : tx("Enter a positive amount.", "சரியான தொகையை உள்ளிடவும்."))}
             </details>
           )}
